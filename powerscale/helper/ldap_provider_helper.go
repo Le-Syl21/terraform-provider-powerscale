@@ -21,6 +21,7 @@ import (
 	"context"
 	powerscale "dell/powerscale-go-client"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/models"
@@ -264,7 +265,8 @@ func UpdateLdapProvider(ctx context.Context, client *client.Client, state *model
 			return fmt.Errorf("error updating ldap provider: %s", message)
 		}
 	} else {
-		if !plan.TLSRevocationCheckLevel.IsUnknown() || !plan.OcspServerUris.IsUnknown() {
+		// Unconfigured settings keep their state value (null on OneFS < 9.4): only a requested change is refused.
+		if changedSetting(plan.TLSRevocationCheckLevel, state.TLSRevocationCheckLevel) || changedSetting(plan.OcspServerUris, state.OcspServerUris) {
 			return fmt.Errorf("error updating ldap provider: %s", "tls_revocation_check_level and ocsp_server_uris not supported for OneFS < 9.4.0")
 		}
 		ldapToUpdate := powerscale.V11ProvidersLdapIdParams{}
@@ -295,4 +297,9 @@ func DeleteLdapProvider(ctx context.Context, client *client.Client, ldapProvider
 		return fmt.Errorf("error deleting LdapProvider - %s : %s", ldapProviderName, message)
 	}
 	return nil
+}
+
+// changedSetting reports whether the plan asks for a value different from the state.
+func changedSetting(plan, state attr.Value) bool {
+	return !plan.IsUnknown() && !plan.IsNull() && !plan.Equal(state)
 }

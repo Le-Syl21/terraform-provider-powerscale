@@ -36,6 +36,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -204,10 +205,12 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				Optional:            true,
 			},
 			"roles": schema.ListAttribute{
-				Description:         "List of roles, the user is assigned.",
-				MarkdownDescription: "List of roles, the user is assigned.",
+				Description:         "List of roles the user is assigned. Leave unset to leave the user's roles to powerscale_role (or to anything else): Terraform then keeps whatever OneFS reports. Set it (an empty list removes every role) to manage them here; do not manage the same membership both here and in powerscale_role.",
+				MarkdownDescription: "List of roles the user is assigned. Leave unset to leave the user's roles to powerscale_role (or to anything else): Terraform then keeps whatever OneFS reports. Set it (an empty list removes every role) to manage them here; do not manage the same membership both here and in powerscale_role.",
 				ElementType:         types.StringType,
 				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 			"primary_group": schema.StringAttribute{
 				Description:         "Specifies the name of the primary group.",
@@ -269,11 +272,14 @@ func (r *UserResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"sid": schema.StringAttribute{
-				Description:         "Specifies a security identifier. Cannot be updated.",
-				MarkdownDescription: "Specifies a security identifier. Cannot be updated.",
+				Description:         "Specifies a security identifier. OneFS cannot change it: setting a different one replaces the object.",
+				MarkdownDescription: "Specifies a security identifier. OneFS cannot change it: setting a different one replaces the object.",
 				Computed:            true,
 				Optional:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+				},
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(
 						regexp.MustCompile(`^SID`), "must start with 'SID:'",
@@ -415,7 +421,13 @@ func (r *UserResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 
 	// parse user response to state user model
-	helper.UpdateUserResourceState(&plan, result.Users[0], nil)
+	// roles is computed when not configured: read the real membership (a powerscale_role may list this user)
+	roles, roleErr := helper.GetAllRolesWithZone(ctx, r.client, plan.QueryZone.ValueString())
+	if roleErr != nil {
+		resp.Diagnostics.AddError("Error getting the list of PowerScale Roles", roleErr.Error())
+		return
+	}
+	helper.UpdateUserResourceState(&plan, result.Users[0], roles)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	tflog.Info(ctx, "Done with Create User resource")
@@ -531,7 +543,13 @@ func (r *UserResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 
 	// parse user response to state user model
-	helper.UpdateUserResourceState(&plan, result.Users[0], nil)
+	// roles is computed when not configured: read the real membership (a powerscale_role may list this user)
+	roles, roleErr := helper.GetAllRolesWithZone(ctx, r.client, plan.QueryZone.ValueString())
+	if roleErr != nil {
+		resp.Diagnostics.AddError("Error getting the list of PowerScale Roles", roleErr.Error())
+		return
+	}
+	helper.UpdateUserResourceState(&plan, result.Users[0], roles)
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)

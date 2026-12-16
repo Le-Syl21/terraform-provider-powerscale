@@ -156,12 +156,13 @@ func TestAccAdsProviderResourceErrorUpdate(t *testing.T) {
 				ExpectError: regexp.MustCompile(".*Bad Request*."),
 			},
 			{
+				// join settings cannot change once joined: refused at plan time
 				Config:      ProviderConfig + AdsProviderUpdatePreCheckConfig,
-				ExpectError: regexp.MustCompile(".*Should not provide parameters for creating*."),
+				ExpectError: regexp.MustCompile(".*Cannot change a join setting*."),
 			},
 			{
 				Config:      ProviderConfig + AdsProviderUpdateGroupnetConfig,
-				ExpectError: regexp.MustCompile(".*Should not use a different groupnet*."),
+				ExpectError: regexp.MustCompile(".*Cannot change a join setting*."),
 			},
 		},
 	})

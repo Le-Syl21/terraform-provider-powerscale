@@ -62,7 +62,7 @@ func (r *LdapProviderResource) Schema(ctx context.Context, req resource.SchemaRe
 		MarkdownDescription: "This resource is used to manage the LDAP provider entity of PowerScale Array. We can Create, Update and Delete the LDAP provider using this resource. We can also import an existing LDAP provider from PowerScale array. PowerScale LDAP provider enables you to define, query, and modify directory services and resources.",
 		Description:         "This resource is used to manage the LDAP provider entity of PowerScale Array. We can Create, Update and Delete the LDAP provider using this resource. We can also import an existing LDAP provider from PowerScale array. PowerScale LDAP provider enables you to define, query, and modify directory services and resources.",
 
-		Attributes: map[string]schema.Attribute{
+		Attributes: helper.KeepUnconfiguredSettings(map[string]schema.Attribute{
 			// Query param when creating and updating
 			"ignore_unresolvable_server_urls": schema.BoolAttribute{
 				Description:         "Ignore unresolvable server URIs when creating and updating.",
@@ -210,7 +210,6 @@ func (r *LdapProviderResource) Schema(ctx context.Context, req resource.SchemaRe
 			"system": schema.BoolAttribute{
 				Description:         "If true, indicates that this provider instance was created by OneFS and cannot be removed.",
 				MarkdownDescription: "If true, indicates that this provider instance was created by OneFS and cannot be removed.",
-				Optional:            true,
 				Computed:            true,
 			},
 			"bind_timeout": schema.Int64Attribute{
@@ -568,7 +567,6 @@ func (r *LdapProviderResource) Schema(ctx context.Context, req resource.SchemaRe
 			"status": schema.StringAttribute{
 				Description:         "Specifies the status of the provider.",
 				MarkdownDescription: "Specifies the status of the provider.",
-				Optional:            true,
 				Computed:            true,
 			},
 			"tls_protocol_min": schema.StringAttribute{
@@ -613,7 +611,7 @@ func (r *LdapProviderResource) Schema(ctx context.Context, req resource.SchemaRe
 				Optional:            true,
 				Computed:            true,
 			},
-		}}
+		})}
 }
 
 // Configure configures the resource.
