@@ -27,6 +27,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -339,6 +340,23 @@ func (r *LdapProviderResource) Schema(ctx context.Context, req resource.SchemaRe
 				Optional:            true,
 				Computed:            true,
 			},
+			"bind_password_wo": schema.StringAttribute{
+				Description: "Password of bind_dn. Write-only: never stored in the plan or the state; sent on create, " +
+					"and on update when bind_password_wo_version changes. OneFS never returns it, so drift is not detected.",
+				MarkdownDescription: "Password of `bind_dn`. Write-only: never stored in the plan or the state; sent on create, " +
+					"and on update when `bind_password_wo_version` changes. OneFS never returns it, so drift is not detected.",
+				Optional:  true,
+				Sensitive: true,
+				WriteOnly: true,
+				Validators: []validator.String{
+					stringvalidator.AlsoRequires(path.MatchRoot("bind_dn")),
+				},
+			},
+			"bind_password_wo_version": schema.Int64Attribute{
+				Description:         "Change this number to send bind_password_wo again (for example after rotating the password).",
+				MarkdownDescription: "Change this number to send `bind_password_wo` again (for example after rotating the password).",
+				Optional:            true,
+			},
 			"bind_mechanism": schema.StringAttribute{
 				Description:         "Specifies which bind mechanism to use when connecting to an LDAP server. The only supported option is the 'simple' value.",
 				MarkdownDescription: "Specifies which bind mechanism to use when connecting to an LDAP server. The only supported option is the 'simple' value.",
@@ -647,7 +665,12 @@ func (r *LdapProviderResource) Create(ctx context.Context, req resource.CreateRe
 	}
 
 	ldapName := plan.Name.ValueString()
-	if err := helper.CreateLdapProvider(ctx, r.client, &plan); err != nil {
+	bindPasswordWO, diags := helper.WriteOnlyString(ctx, req.Config, path.Root("bind_password_wo"), true)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if err := helper.CreateLdapProvider(ctx, r.client, &plan, bindPasswordWO); err != nil {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error creating ldap provider - %s", ldapName),
 			err.Error(),
@@ -730,7 +753,13 @@ func (r *LdapProviderResource) Update(ctx context.Context, req resource.UpdateRe
 		return
 	}
 
-	if err := helper.UpdateLdapProvider(ctx, r.client, &state, &plan); err != nil {
+	bindPasswordWO, diags := helper.WriteOnlyString(ctx, req.Config, path.Root("bind_password_wo"),
+		!plan.BindPasswordWOVersion.Equal(state.BindPasswordWOVersion))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if err := helper.UpdateLdapProvider(ctx, r.client, &state, &plan, bindPasswordWO); err != nil {
 		resp.Diagnostics.AddError(
 			fmt.Sprintf("Error updating the LdapProvider resource - %s", state.Name.ValueString()),
 			err.Error(),

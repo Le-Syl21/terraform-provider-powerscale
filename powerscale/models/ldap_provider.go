@@ -225,6 +225,9 @@ type LdapProviderModel struct {
 	BaseDn types.String `tfsdk:"base_dn"`
 	// Specifies the distinguished name for binding to the LDAP server.
 	BindDn types.String `tfsdk:"bind_dn"`
+	// Write-only bind password (never stored) and the version that triggers sending it again.
+	BindPasswordWO        types.String `tfsdk:"bind_password_wo"`
+	BindPasswordWOVersion types.Int64  `tfsdk:"bind_password_wo_version"`
 	// Specifies which bind mechanism to use when connecting to an LDAP server. The only supported option is the 'simple' value.
 	BindMechanism types.String `tfsdk:"bind_mechanism"`
 	// Specifies the timeout in seconds when binding to an LDAP server.
