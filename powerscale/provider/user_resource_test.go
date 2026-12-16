@@ -18,14 +18,21 @@ limitations under the License.
 package provider
 
 import (
+	"bytes"
+	"crypto/tls"
 	powerscale "dell/powerscale-go-client"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"regexp"
+	"strings"
 	"terraform-provider-powerscale/powerscale/helper"
 	"testing"
+	"time"
 
 	"github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 )
@@ -460,6 +467,78 @@ resource "powerscale_user" "sid" {
 }
 `, sid),
 				Check: resource.TestCheckResourceAttr("powerscale_user.sid", "sid", sid),
+			},
+		},
+	})
+}
+
+// testAccCanLogin reports whether user/password open a PAPI session on the cluster.
+func testAccCanLogin(t *testing.T, user, password string) bool {
+	t.Helper()
+	body, _ := json.Marshal(map[string]interface{}{"username": user, "password": password, "services": []string{"platform"}})
+	httpClient := &http.Client{
+		Timeout:   30 * time.Second,
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{InsecureSkipVerify: true}}, // #nosec G402 -- lab cluster with a self-signed certificate
+	}
+	resp, err := httpClient.Post(strings.TrimRight(powerscaleEndpoint, "/")+"/session/1/session", "application/json", bytes.NewReader(body))
+	if err != nil {
+		t.Fatalf("session request failed: %v", err)
+	}
+	defer resp.Body.Close()
+	return resp.StatusCode == http.StatusCreated
+}
+
+// TestAccUserResourcePasswordWriteOnly checks the write-only password: it is never stored in the
+// state, it is sent on creation, and it is sent again only when password_wo_version changes.
+func TestAccUserResourcePasswordWriteOnly(t *testing.T) {
+	const user = "tfaccwouser"
+	config := func(password string, version int) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user" "wo" {
+	name                = "%s"
+	enabled             = true
+	roles               = ["SystemAdmin"]
+	password_wo         = "%s"
+	password_wo_version = %d
+}
+`, user, password, version)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: config("WoFirst-Pass-4821", 1),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckNoResourceAttr("powerscale_user.wo", "password_wo"),
+					resource.TestCheckResourceAttr("powerscale_user.wo", "password_wo_version", "1"),
+					func(_ *terraform.State) error {
+						if !testAccCanLogin(t, user, "WoFirst-Pass-4821") {
+							return fmt.Errorf("the write-only password was not set on creation")
+						}
+						return nil
+					},
+				),
+			},
+			// A new value with the same version is not sent.
+			{
+				Config: config("WoIgnored-Pass-1188", 1),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
+				},
+			},
+			// Bumping the version sends the new value.
+			{
+				Config: config("WoSecond-Pass-7342", 2),
+				Check: func(_ *terraform.State) error {
+					if !testAccCanLogin(t, user, "WoSecond-Pass-7342") {
+						return fmt.Errorf("the new write-only password was not sent")
+					}
+					if testAccCanLogin(t, user, "WoFirst-Pass-4821") {
+						return fmt.Errorf("the old password still works")
+					}
+					return nil
+				},
 			},
 		},
 	})
