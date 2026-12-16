@@ -480,3 +480,35 @@ resource "powerscale_user_group" "test" {
     roles = ["invalidRole"]
   }
 `
+
+// TestAccUserGroupResourceSidChangeRejected checks that changing the SID of an existing group or user
+// fails the plan and leaves them untouched: OneFS cannot change it, and a replacement would be a new account.
+func TestAccUserGroupResourceSidChangeRejected(t *testing.T) {
+	config := func(sid string) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_user_group" "sid" {
+	name = "tfaccGroupSid"
+	%[1]s
+}
+resource "powerscale_user" "sid" {
+	name = "tfaccUserSid"
+	%[1]s
+}
+`, sid)
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config("")},
+			{
+				Config:      config(`sid = "SID:S-1-5-21-1-2-3-4"`),
+				ExpectError: regexp.MustCompile(`OneFS cannot change the SID`),
+			},
+			{
+				Config:   config(""),
+				PlanOnly: true,
+			},
+		},
+	})
+}

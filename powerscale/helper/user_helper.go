@@ -329,7 +329,8 @@ func CreateUser(ctx context.Context, client *client.Client, plan *models.UserRes
 		body.Shell = plan.Shell.ValueStringPointer()
 	}
 	if !plan.SID.IsNull() && plan.SID.ValueString() != "" {
-		body.Sid = plan.SID.ValueStringPointer()
+		// the configuration (and OneFS when it reads it back) uses "SID:S-1-5-...", the create request takes "S-1-5-..."
+		body.Sid = powerscale.PtrString(strings.TrimPrefix(plan.SID.ValueString(), "SID:"))
 	}
 	if !plan.PrimaryGroup.IsNull() && plan.PrimaryGroup.ValueString() != "" {
 		primaryGroupName := plan.PrimaryGroup.ValueString()

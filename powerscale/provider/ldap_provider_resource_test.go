@@ -642,21 +642,21 @@ func getMockLdapProviderConfig() (powerscale.V16ProvidersLdap, powerscale.V11Pro
 	mockName, mockBaseDN, mockTLSRevocationCheckLevel := "tfacc_ldap", "dc=yulan,dc=pie,dc=lab,dc=emc,dc=com", "none"
 	mockServerUris := []string{powerscaleLdapHost}
 	return powerscale.V16ProvidersLdap{
-			Ldap: []powerscale.V16ProvidersLdapLdapItem{
-				{
-					Name:                    &mockName,
-					BaseDn:                  &mockBaseDN,
-					ServerUris:              mockServerUris,
-					TlsRevocationCheckLevel: &mockTLSRevocationCheckLevel,
-				},
+		Ldap: []powerscale.V16ProvidersLdapLdapItem{
+			{
+				Name:                    &mockName,
+				BaseDn:                  &mockBaseDN,
+				ServerUris:              mockServerUris,
+				TlsRevocationCheckLevel: &mockTLSRevocationCheckLevel,
 			},
-		}, powerscale.V11ProvidersLdap{
-			Ldap: []powerscale.V11ProvidersLdapLdapItem{
-				{
-					Name:       &mockName,
-					BaseDn:     &mockBaseDN,
-					ServerUris: mockServerUris,
-				},
+		},
+	}, powerscale.V11ProvidersLdap{
+		Ldap: []powerscale.V11ProvidersLdapLdapItem{
+			{
+				Name:       &mockName,
+				BaseDn:     &mockBaseDN,
+				ServerUris: mockServerUris,
 			},
-		}
+		},
+	}
 }

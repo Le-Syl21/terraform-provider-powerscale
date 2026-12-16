@@ -30,6 +30,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
@@ -66,8 +68,10 @@ func (r *RoleResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 		Attributes: map[string]schema.Attribute{
 			"zone": schema.StringAttribute{
 				Optional:            true,
-				Description:         "Specifies which access zone to use.",
-				MarkdownDescription: "Specifies which access zone to use.",
+				Computed:            true,
+				Description:         "Specifies which access zone to use. Defaults to System.",
+				MarkdownDescription: "Specifies which access zone to use. Defaults to `System`.",
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
 				Required:            true,
@@ -109,11 +113,10 @@ func (r *RoleResource) Schema(ctx context.Context, req resource.SchemaRequest, r
 						"name": schema.StringAttribute{
 							Optional:            true,
 							Computed:            true,
-							Description:         "Specifies the persona name, which must be combined with a type.",
-							MarkdownDescription: "Specifies the persona name, which must be combined with a type.",
+							Description:         "Specifies the persona name, which must be combined with a type. Give either id, or name and type; when both are given (as in a generated configuration), OneFS uses id.",
+							MarkdownDescription: "Specifies the persona name, which must be combined with a type. Give either id, or name and type; when both are given (as in a generated configuration), OneFS uses id.",
 							Validators: []validator.String{
 								stringvalidator.LengthBetween(0, 255),
-								stringvalidator.ConflictsWith(path.MatchRelative().AtParent().AtName("id")),
 								stringvalidator.AlsoRequires(path.MatchRelative().AtParent().AtName("type")),
 							},
 						},
@@ -308,6 +311,9 @@ func (r *RoleResource) Create(ctx context.Context, req resource.CreateRequest, r
 	}
 	plan.Privileges = orderedPrivilegeList
 
+	if plan.Zone.IsNull() || plan.Zone.IsUnknown() {
+		plan.Zone = types.StringValue("System") // OneFS default zone
+	}
 	diags = resp.State.Set(ctx, plan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -554,6 +560,9 @@ func (r *RoleResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	}
 	rolePlan.Privileges = orderedPrivilegeList
 
+	if rolePlan.Zone.IsNull() || rolePlan.Zone.IsUnknown() {
+		rolePlan.Zone = types.StringValue("System") // OneFS default zone
+	}
 	diags = resp.State.Set(ctx, rolePlan)
 	resp.Diagnostics.Append(diags...)
 	if resp.Diagnostics.HasError() {
@@ -609,7 +618,11 @@ func (r *RoleResource) ImportState(ctx context.Context, req resource.ImportState
 	}
 
 	roleState.ID = types.StringValue(roleID)
-	roleState.Zone = types.StringValue(zoneID)
+	// No zone in the import ID means the default zone.
+	roleState.Zone = types.StringValue("System")
+	if zoneID != "" {
+		roleState.Zone = types.StringValue(zoneID)
+	}
 	tflog.Debug(ctx, "calling get role by ID", map[string]interface{}{
 		"roleID": roleState.ID,
 	})

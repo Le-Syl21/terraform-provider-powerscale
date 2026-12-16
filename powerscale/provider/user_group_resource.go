@@ -30,7 +30,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -104,10 +106,14 @@ func (r *UserGroupResource) Schema(ctx context.Context, req resource.SchemaReque
 				Computed:            true,
 			},
 			"sid": schema.StringAttribute{
-				Description:         "Specifies a security identifier. Cannot be updated.",
-				MarkdownDescription: "Specifies a security identifier. Cannot be updated.",
+				Description:         "Specifies a security identifier, for example SID:S-1-5-21-...-2001. Cannot be updated: changing it fails the plan, as OneFS cannot change the SID of a group.",
+				MarkdownDescription: "Specifies a security identifier, for example SID:S-1-5-21-...-2001. Cannot be updated: changing it fails the plan, as OneFS cannot change the SID of a group.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					helper.RejectStringChange(sidChangeDetail),
+				},
 				Validators: []validator.String{
 					stringvalidator.RegexMatches(
 						regexp.MustCompile(`^SID`), "must start with 'SID:'",
@@ -115,10 +121,12 @@ func (r *UserGroupResource) Schema(ctx context.Context, req resource.SchemaReque
 				},
 			},
 			"roles": schema.ListAttribute{
-				Description:         "List of roles, the user is assigned.",
-				MarkdownDescription: "List of roles, the user is assigned.",
+				Description:         "List of roles the group is assigned. Leave unset to leave the group's roles to powerscale_role (or to anything else): Terraform then keeps whatever OneFS reports. Set it (an empty list removes every role) to manage them here; do not manage the same membership both here and in powerscale_role.",
+				MarkdownDescription: "List of roles the group is assigned. Leave unset to leave the group's roles to powerscale_role (or to anything else): Terraform then keeps whatever OneFS reports. Set it (an empty list removes every role) to manage them here; do not manage the same membership both here and in powerscale_role.",
 				ElementType:         types.StringType,
 				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 			"users": schema.ListAttribute{
 				Description:         "Specifies list members of user within the group.",
@@ -247,7 +255,13 @@ func (r *UserGroupResource) Create(ctx context.Context, req resource.CreateReque
 	}
 
 	// parse user response to state user group model
-	helper.UpdateUserGroupResourceState(&plan, result.Groups[0], nil, nil)
+	// roles is computed when not configured: read the real membership (a powerscale_role may list this group)
+	roles, roleErr := helper.GetAllRolesWithZone(ctx, r.client, plan.QueryZone.ValueString())
+	if roleErr != nil {
+		resp.Diagnostics.AddError("Error getting the list of PowerScale Roles", roleErr.Error())
+		return
+	}
+	helper.UpdateUserGroupResourceState(&plan, result.Groups[0], nil, roles)
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	tflog.Info(ctx, "Done with Create User Group resource")
@@ -330,7 +344,13 @@ func (r *UserGroupResource) Update(ctx context.Context, req resource.UpdateReque
 	}
 
 	// parse user response to state user group model
-	helper.UpdateUserGroupResourceState(&plan, result.Groups[0], nil, nil)
+	// roles is computed when not configured: read the real membership (a powerscale_role may list this group)
+	roles, roleErr := helper.GetAllRolesWithZone(ctx, r.client, plan.QueryZone.ValueString())
+	if roleErr != nil {
+		resp.Diagnostics.AddError("Error getting the list of PowerScale Roles", roleErr.Error())
+		return
+	}
+	helper.UpdateUserGroupResourceState(&plan, result.Groups[0], nil, roles)
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)

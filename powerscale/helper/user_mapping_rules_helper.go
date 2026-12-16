@@ -500,3 +500,19 @@ func buildUserMappingRuleInput(ctx context.Context, rule models.V1MappingUsersRu
 
 	return ruleBody, nil
 }
+
+// ClearUserMappingRules removes every rule and parameter of a zone, which is OneFS's initial state.
+func ClearUserMappingRules(ctx context.Context, client *client.Client, zone string) error {
+	updateParam := client.PscaleOpenAPIClient.AuthApi.UpdateAuthv1MappingUsersRules(ctx)
+	if zone != "" {
+		updateParam = updateParam.Zone(zone)
+	}
+	body := powerscale.V1MappingUsersRulesRules{
+		Parameters: &powerscale.V1MappingUsersRulesRulesParameters{},
+		Rules:      make([]powerscale.V1MappingUsersRulesRule, 0),
+	}
+	if _, err := updateParam.V1MappingUsersRules(body).Execute(); err != nil {
+		return fmt.Errorf("%s", GetErrorString(err, constants.UpdateUserMappingRulesErrorMsg+"with error: "))
+	}
+	return nil
+}

@@ -308,7 +308,8 @@ func CreateUserGroup(ctx context.Context, client *client.Client, plan *models.Us
 		body.Gid = plan.GID.ValueInt64Pointer()
 	}
 	if !plan.SID.IsNull() && plan.SID.ValueString() != "" {
-		body.Sid = plan.SID.ValueStringPointer()
+		// the configuration (and OneFS when it reads it back) uses "SID:S-1-5-...", the create request takes "S-1-5-..."
+		body.Sid = powerscale.PtrString(strings.TrimPrefix(plan.SID.ValueString(), "SID:"))
 	}
 
 	createParam = createParam.V1AuthGroup(*body)
