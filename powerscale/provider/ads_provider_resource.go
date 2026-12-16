@@ -26,8 +26,12 @@ import (
 	"terraform-provider-powerscale/powerscale/helper"
 	"terraform-provider-powerscale/powerscale/models"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -38,6 +42,7 @@ import (
 var _ resource.Resource = &AdsProviderResource{}
 var _ resource.ResourceWithConfigure = &AdsProviderResource{}
 var _ resource.ResourceWithImportState = &AdsProviderResource{}
+var _ resource.ResourceWithModifyPlan = &AdsProviderResource{}
 
 // NewAdsProviderResource creates a new resource.
 func NewAdsProviderResource() resource.Resource {
@@ -318,10 +323,12 @@ func (r *AdsProviderResource) Schema(ctx context.Context, req resource.SchemaReq
 				Optional:            true,
 			},
 			"password": schema.StringAttribute{
-				Description:         "Specifies the password used during domain join.",
-				MarkdownDescription: "Specifies the password used during domain join.",
-				Required:            true,
-				Sensitive:           true,
+				Description: "Specifies the password used during domain join. " +
+					"Required, with user, only to join: OneFS never returns them, so an imported provider needs neither.",
+				MarkdownDescription: "Specifies the password used during domain join. " +
+					"Required, with `user`, only to join: OneFS never returns them, so an imported provider needs neither.",
+				Optional:  true,
+				Sensitive: true,
 			},
 			"reset_schannel": schema.BoolAttribute{
 				Description:         "Resets the secure channel to the primary domain.",
@@ -388,9 +395,11 @@ func (r *AdsProviderResource) Schema(ctx context.Context, req resource.SchemaReq
 				ElementType:         types.StringType,
 			},
 			"user": schema.StringAttribute{
-				Description:         "Specifies the user name that has permission to join a machine to the given domain.",
-				MarkdownDescription: "Specifies the user name that has permission to join a machine to the given domain.",
-				Required:            true,
+				Description: "Specifies the user name that has permission to join a machine to the given domain. " +
+					"Required to join (create); OneFS does not return it, so it is not read back.",
+				MarkdownDescription: "Specifies the user name that has permission to join a machine to the given domain. " +
+					"Required to join (create); OneFS does not return it, so it is not read back.",
+				Optional: true,
 			},
 			"zone_name": schema.StringAttribute{
 				Description:         "Specifies the name of the access zone in which this provider was created.",
@@ -402,6 +411,7 @@ func (r *AdsProviderResource) Schema(ctx context.Context, req resource.SchemaReq
 				MarkdownDescription: "Configuration recommended SPNs.",
 				Computed:            true,
 				ElementType:         types.StringType,
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 			},
 			"spns": schema.SetAttribute{
 				Description:         "Currently configured SPNs.",
@@ -409,6 +419,7 @@ func (r *AdsProviderResource) Schema(ctx context.Context, req resource.SchemaReq
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,
+				PlanModifiers:       []planmodifier.Set{setplanmodifier.UseStateForUnknown()},
 			},
 		},
 	}
@@ -720,4 +731,44 @@ func (r *AdsProviderResource) Delete(ctx context.Context, req resource.DeleteReq
 // ImportState imports the resource state.
 func (r *AdsProviderResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+}
+
+// ModifyPlan requires the join credentials only when the provider is created: OneFS never returns
+// them, so an imported provider (or one joined by another tool) does not need them.
+func (r *AdsProviderResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	if !req.State.Raw.IsNull() {
+		// OneFS sets these only when joining: refuse a change at plan time instead of failing the apply.
+		for _, name := range []string{"dns_domain", "groupnet", "instance", "kerberos_hdfs_spn", "kerberos_nfs_spn",
+			"machine_account", "organizational_unit"} {
+			var configured, current attr.Value
+			resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root(name), &configured)...)
+			resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root(name), &current)...)
+			if resp.Diagnostics.HasError() {
+				return
+			}
+			if !configured.IsNull() && !configured.IsUnknown() && !configured.Equal(current) {
+				resp.Diagnostics.AddAttributeError(path.Root(name), "Cannot change a join setting",
+					fmt.Sprintf("OneFS sets %s only when the cluster joins the domain. To change it, leave the domain "+
+						"(remove this resource and apply) then join again with the new value.", name))
+			}
+		}
+		return
+	}
+	var user, password types.String
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("user"), &user)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password"), &password)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if user.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("user"), "Missing join user",
+			"user (and password) are required to join the domain when the provider is created.")
+	}
+	if password.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("password"), "Missing join password",
+			"password is required to join the domain when the provider is created.")
+	}
 }

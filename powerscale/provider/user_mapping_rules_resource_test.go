@@ -105,11 +105,12 @@ func TestAccUserMappingRuleResourceEmpty(t *testing.T) {
 		PreCheck:                 func() { testAccPreCheck(t) },
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
-			// Create with Empty config and Read testing
+			// Create with Empty config and Read testing: the resource adopts the rules already on the zone.
 			{
-				Config: ProviderConfig + userMappingRuleEmptyResourceConfig,
+				PreConfig: func() { setUserMappingRulesOutsideTerraform(t) },
+				Config:    ProviderConfig + userMappingRuleEmptyResourceConfig,
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttr(mappingRuleResourceName, "parameters.default_unix_user.user", " "),
+					resource.TestCheckResourceAttr(mappingRuleResourceName, "parameters.default_unix_user.user", "tfaccUserMappungRuleUser"),
 					resource.TestCheckResourceAttr(mappingRuleResourceName, "rules.#", "2"),
 					resource.TestCheckResourceAttr(mappingRuleResourceName, "rules.0.operator", "replace"),
 					resource.TestCheckResourceAttr(mappingRuleResourceName, "rules.0.options.break", "false"),
@@ -125,6 +126,44 @@ func TestAccUserMappingRuleResourceEmpty(t *testing.T) {
 			},
 		},
 	})
+}
+
+// setUserMappingRulesOutsideTerraform puts two rules and a default UNIX user on the System zone, as
+// another tool would: destroying the resource clears the zone, so the test cannot rely on what a
+// previous test left behind.
+func setUserMappingRulesOutsideTerraform(t *testing.T) {
+	domain, mapped, source, guest := "domain", "tfaccUserMappungRuleUser", "admin", "Guest"
+	notBreak, doBreak, yes := false, true, true
+	replace, appendOp := "replace", "append"
+	body := powerscale.V1MappingUsersRulesRules{
+		Parameters: &powerscale.V1MappingUsersRulesRulesParameters{
+			DefaultUnixUser: &powerscale.V1MappingUsersRulesRuleUser2{Domain: &domain, User: mapped},
+		},
+		Rules: []powerscale.V1MappingUsersRulesRule{
+			{
+				Operator: &replace,
+				Options:  &powerscale.V1MappingUsersRulesRuleOptions{Break: &notBreak},
+				// user1 is the target user, user2 the source user
+				User1: powerscale.V1MappingUsersRulesRuleUser2{Domain: &domain, User: mapped},
+				User2: &powerscale.V1MappingUsersRulesRuleUser2{Domain: &domain, User: source},
+			},
+			{
+				Operator: &appendOp,
+				Options: &powerscale.V1MappingUsersRulesRuleOptions{
+					Break:       &doBreak,
+					DefaultUser: &powerscale.V1MappingUsersRulesRuleUser2{Domain: &domain, User: guest},
+					User:        &yes,
+				},
+				User1: powerscale.V1MappingUsersRulesRuleUser2{Domain: &domain, User: mapped},
+				User2: &powerscale.V1MappingUsersRulesRuleUser2{Domain: &domain, User: source},
+			},
+		},
+	}
+	_, err := testAccSessionClient(t).PscaleOpenAPIClient.AuthApi.UpdateAuthv1MappingUsersRules(context.Background()).
+		Zone("System").V1MappingUsersRules(body).Execute()
+	if err != nil {
+		t.Fatalf("could not set the user mapping rules: %v", err)
+	}
 }
 
 func TestAccUserMappingRuleResourceErr(t *testing.T) {

@@ -116,8 +116,8 @@ func (d *RolePrivilegeDataSource) Schema(ctx context.Context, req datasource.Sch
 			"filter": schema.SingleNestedBlock{
 				Attributes: map[string]schema.Attribute{
 					"names": schema.SetAttribute{
-						Description:         "Filter Role Privileges by names.",
-						MarkdownDescription: "Filter Role Privileges by names.",
+						Description:         "Filter Role Privileges by names: a privilege matches when its name contains one of these strings (case-insensitive).",
+						MarkdownDescription: "Filter Role Privileges by names: a privilege matches when its name contains one of these strings (case-insensitive).",
 						Optional:            true,
 						ElementType:         types.StringType,
 					},
@@ -199,7 +199,7 @@ func (d *RolePrivilegeDataSource) Read(ctx context.Context, req datasource.ReadR
 			for _, name := range state.RolePrivilegeFilter.Names {
 				if !name.IsNull() && strings.Contains(strings.ToLower(rolePrivilege.Name.ValueString()), strings.ToLower(name.ValueString())) {
 					filteredRolePrivileges = append(filteredRolePrivileges, rolePrivilege)
-					continue
+					break // one match is enough: do not list a privilege twice
 				}
 			}
 		}

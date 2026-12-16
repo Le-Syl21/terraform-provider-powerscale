@@ -59,11 +59,13 @@ func (r *UserMappingRulesResource) Schema(ctx context.Context, req resource.Sche
 		MarkdownDescription: "This resource is used to manage the User Mapping Rules entity of PowerScale Array. " +
 			"PowerScale User Mapping Rules combines user identities from different directory services into a single access token and then modifies it according to configured rules." +
 			"We can Create, Update and Delete the User Mapping Rules using this resource. We can also import an existing User Mapping Rules from PowerScale array. " +
-			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. " + singletonDestroyNote,
+			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. " +
+			"Destroying this resource removes every rule and parameter of the zone, its initial state.",
 		Description: "This resource is used to manage the User Mapping Rules entity of PowerScale Array. " +
 			"PowerScale User Mapping Rules combines user identities from different directory services into a single access token and then modifies it according to configured rules." +
 			"We can Create, Update and Delete the User Mapping Rules using this resource. We can also import an existing User Mapping Rules from PowerScale array. " +
-			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. " + singletonDestroyNote,
+			"Note that, User Mapping Rules is the native functionality of PowerScale. When creating the resource, we actually load User Mapping Rules from PowerScale to the resource state. " +
+			"Destroying this resource removes every rule and parameter of the zone, its initial state.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "User Mapping Rules ID.",
@@ -482,6 +484,11 @@ func (r *UserMappingRulesResource) Delete(ctx context.Context, req resource.Dele
 		return
 	}
 
+	// Destroy puts the zone back to its initial state: no rule, no parameter.
+	if err := helper.ClearUserMappingRules(ctx, r.client, state.Zone.ValueString()); err != nil && !helper.IsNotFound(err) {
+		resp.Diagnostics.AddError("error clearing user mapping rules", err.Error())
+		return
+	}
 	resp.State.RemoveResource(ctx)
 	tflog.Info(ctx, "Done with Delete User Mapping Rules resource state")
 }
