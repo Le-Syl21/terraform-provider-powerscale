@@ -103,17 +103,74 @@ func CreateAccessZones(ctx context.Context, client *client.Client, authProv []st
 	createPath := plan.CreatePath.ValueBool()
 	forceOverlap := plan.ForceOverlap.ValueBool()
 	createParam := client.PscaleOpenAPIClient.ZonesApi.CreateZonesv3Zone(ctx)
+	settings, diags := ZoneSettings(ctx, plan, nil)
+	if diags.HasError() {
+		return fmt.Errorf("invalid ifs_restricted: %v", diags)
+	}
 	createParam = createParam.V3Zone(powerscale.V3Zone{
-		AuthProviders: authProv,
-		CreatePath:    &createPath,
-		Groupnet:      plan.Groupnet.ValueStringPointer(),
-		Name:          plan.Name.ValueString(),
-		Path:          plan.Path.ValueStringPointer(),
-		ForceOverlap:  &forceOverlap,
+		AuthProviders:            authProv,
+		CreatePath:               &createPath,
+		Groupnet:                 plan.Groupnet.ValueStringPointer(),
+		Name:                     plan.Name.ValueString(),
+		Path:                     plan.Path.ValueStringPointer(),
+		ForceOverlap:             &forceOverlap,
+		HomeDirectoryUmask:       settings.HomeDirectoryUmask,
+		SkeletonDirectory:        settings.SkeletonDirectory,
+		CacheEntryExpiry:         settings.CacheEntryExpiry,
+		NegativeCacheEntryExpiry: settings.NegativeCacheEntryExpiry,
+		MapUntrusted:             settings.MapUntrusted,
+		NetbiosName:              settings.NetbiosName,
+		IfsRestricted:            settings.IfsRestricted,
 	})
 
 	_, _, err := createParam.Execute()
 	return err
+}
+
+// ZoneSettings returns the configurable zone settings to send: every known value on create (state nil),
+// only the changed ones on update. Unconfigured settings keep their state value through the plan.
+func ZoneSettings(ctx context.Context, plan, state *models.AccessZoneResourceModel) (powerscale.V3ZoneExtendedExtended, diag.Diagnostics) {
+	var out powerscale.V3ZoneExtendedExtended
+	var diags diag.Diagnostics
+	send := func(p, s attr.Value) bool {
+		return IsKnown(p) && (state == nil || !p.Equal(s))
+	}
+	var prior models.AccessZoneResourceModel
+	if state != nil {
+		prior = *state
+	}
+	if send(plan.HomeDirectoryUmask, prior.HomeDirectoryUmask) {
+		out.HomeDirectoryUmask = int32Pointer(plan.HomeDirectoryUmask)
+	}
+	if send(plan.SkeletonDirectory, prior.SkeletonDirectory) {
+		out.SkeletonDirectory = plan.SkeletonDirectory.ValueStringPointer()
+	}
+	if send(plan.CacheEntryExpiry, prior.CacheEntryExpiry) {
+		out.CacheEntryExpiry = int32Pointer(plan.CacheEntryExpiry)
+	}
+	if send(plan.NegativeCacheEntryExpiry, prior.NegativeCacheEntryExpiry) {
+		out.NegativeCacheEntryExpiry = int32Pointer(plan.NegativeCacheEntryExpiry)
+	}
+	if send(plan.MapUntrusted, prior.MapUntrusted) {
+		out.MapUntrusted = plan.MapUntrusted.ValueStringPointer()
+	}
+	if send(plan.NetbiosName, prior.NetbiosName) {
+		out.NetbiosName = plan.NetbiosName.ValueStringPointer()
+	}
+	if send(plan.IfsRestricted, prior.IfsRestricted) {
+		var personas []models.V1AuthAccessAccessItemFileGroup
+		diags.Append(plan.IfsRestricted.ElementsAs(ctx, &personas, false)...)
+		// an empty list must be sent as [] (clears the list), not omitted
+		out.IfsRestricted = make([]powerscale.V1AuthAccessAccessItemFileGroup, 0, len(personas))
+		for _, p := range personas {
+			out.IfsRestricted = append(out.IfsRestricted, powerscale.V1AuthAccessAccessItemFileGroup{
+				Id:   KnownStringPointer(p.ID),
+				Name: KnownStringPointer(p.Name),
+				Type: KnownStringPointer(p.Type),
+			})
+		}
+	}
+	return out, diags
 }
 
 // ZoneExists reports whether the list holds a zone with this name.
@@ -191,4 +248,10 @@ func QueryZoneNameByID(ctx context.Context, client *client.Client, zoneID int64)
 	}
 
 	return "", fmt.Errorf("error finding zone name for zone ID %d", zoneID)
+}
+
+// int32Pointer converts a known Int64 setting to the int32 the zone API uses (validated in the schema).
+func int32Pointer(v types.Int64) *int32 {
+	i := int32(v.ValueInt64()) // #nosec G115 -- bounded by the schema validators
+	return &i
 }

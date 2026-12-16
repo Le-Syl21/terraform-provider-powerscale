@@ -21,18 +21,23 @@ import (
 	"context"
 	powerscale "dell/powerscale-go-client"
 	"fmt"
+	"math"
 	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/helper"
 	"terraform-provider-powerscale/powerscale/models"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -87,9 +92,12 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				ElementType:         types.StringType,
 			},
 			"cache_entry_expiry": schema.Int64Attribute{
-				Description:         "Specifies amount of time in seconds to cache a user/group.",
-				MarkdownDescription: "Specifies amount of time in seconds to cache a user/group.",
+				Description:         "Specifies amount of time in seconds to cache a user/group. Leave unset to keep the value on the cluster.",
+				MarkdownDescription: "Specifies amount of time in seconds to cache a user/group. Leave unset to keep the value on the cluster.",
+				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+				Validators:          []validator.Int64{int64validator.Between(0, math.MaxInt32)},
 			},
 			"create_path": schema.BoolAttribute{
 				Description:         "Create the base directory (path) when it does not exist. Defaults to false, as in OneFS: the directory must then exist. Sent with a path change too; not read back from OneFS.",
@@ -112,9 +120,12 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"home_directory_umask": schema.Int64Attribute{
-				Description:         "Specifies the permissions set on automatically created user home directories.",
-				MarkdownDescription: "Specifies the permissions set on automatically created user home directories.",
+				Description:         "Specifies the permissions removed from automatically created user home directories (umask), as the decimal value of the octal mask: 63 is 077, 18 is 022. OneFS accepts 0 to 511 (777). Leave unset to keep the value on the cluster.",
+				MarkdownDescription: "Specifies the permissions removed from automatically created user home directories (umask), as the decimal value of the octal mask: 63 is 077, 18 is 022. OneFS accepts 0 to 511 (777). Leave unset to keep the value on the cluster.",
+				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+				Validators:          []validator.Int64{int64validator.Between(0, 511)},
 			},
 			"id": schema.StringAttribute{
 				Description:         "Specifies the system-assigned ID for the access zone. This value is returned when an access zone is created through the POST method",
@@ -122,33 +133,40 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Computed:            true,
 			},
 			"ifs_restricted": schema.ListNestedAttribute{
-				Description:         "Specifies a list of users and groups that have read and write access to /ifs.",
-				MarkdownDescription: "Specifies a list of users and groups that have read and write access to /ifs.",
+				Description:         "Specifies a list of users and groups that have read and write access to /ifs. Give each one by id (for example UID:0), or by name and type, resolved in this zone; OneFS fills in the rest. An empty list removes every entry. Leave unset to keep the value on the cluster.",
+				MarkdownDescription: "Specifies a list of users and groups that have read and write access to /ifs. Give each one by `id` (for example `UID:0`), or by `name` and `type`, resolved in this zone; OneFS fills in the rest. An empty list removes every entry. Leave unset to keep the value on the cluster.",
+				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.List{listplanmodifier.UseStateForUnknown()},
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"id": schema.StringAttribute{
 							Description:         "Specifies the serialized form of a persona, which can be 'UID:0', 'USER:name', 'GID:0', 'GROUP:wheel', or 'SID:S-1-1'.",
 							MarkdownDescription: "Specifies the serialized form of a persona, which can be 'UID:0', 'USER:name', 'GID:0', 'GROUP:wheel', or 'SID:S-1-1'.",
+							Optional:            true,
 							Computed:            true,
 						},
 						"name": schema.StringAttribute{
 							Description:         "Specifies the persona name, which must be combined with a type.",
 							MarkdownDescription: "Specifies the persona name, which must be combined with a type.",
+							Optional:            true,
 							Computed:            true,
 						},
 						"type": schema.StringAttribute{
 							Description:         "Specifies the type of persona, which must be combined with a name.",
 							MarkdownDescription: "Specifies the type of persona, which must be combined with a name.",
+							Optional:            true,
 							Computed:            true,
 						},
 					},
 				},
 			},
 			"map_untrusted": schema.StringAttribute{
-				Description:         "Maps untrusted domains to this NetBIOS domain during authentication.",
-				MarkdownDescription: "Maps untrusted domains to this NetBIOS domain during authentication.",
+				Description:         "Maps untrusted domains to this NetBIOS domain during authentication; \"\" for none. Leave unset to keep the value on the cluster.",
+				MarkdownDescription: "Maps untrusted domains to this NetBIOS domain during authentication; \"\" for none. Leave unset to keep the value on the cluster.",
+				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
 				Description:         "Specifies the access zone name.",
@@ -156,14 +174,19 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Required:            true,
 			},
 			"negative_cache_entry_expiry": schema.Int64Attribute{
-				Description:         "Specifies number of seconds the negative cache entry is valid.",
-				MarkdownDescription: "Specifies number of seconds the negative cache entry is valid.",
+				Description:         "Specifies number of seconds the negative cache entry is valid. Leave unset to keep the value on the cluster.",
+				MarkdownDescription: "Specifies number of seconds the negative cache entry is valid. Leave unset to keep the value on the cluster.",
+				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
+				Validators:          []validator.Int64{int64validator.Between(0, math.MaxInt32)},
 			},
 			"netbios_name": schema.StringAttribute{
-				Description:         "Specifies the NetBIOS name.",
-				MarkdownDescription: "Specifies the NetBIOS name.",
+				Description:         "Specifies the NetBIOS name; \"\" for none. Leave unset to keep the value on the cluster.",
+				MarkdownDescription: "Specifies the NetBIOS name; \"\" for none. Leave unset to keep the value on the cluster.",
+				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"path": schema.StringAttribute{
 				Description:         "Specifies the access zone base directory path.",
@@ -171,9 +194,11 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Required:            true,
 			},
 			"skeleton_directory": schema.StringAttribute{
-				Description:         "Specifies the skeleton directory that is used for user home directories.",
-				MarkdownDescription: "Specifies the skeleton directory that is used for user home directories.",
+				Description:         "Specifies the skeleton directory that is used for user home directories. Leave unset to keep the value on the cluster.",
+				MarkdownDescription: "Specifies the skeleton directory that is used for user home directories. Leave unset to keep the value on the cluster.",
+				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"system": schema.BoolAttribute{
 				Description:         "True if the access zone is built-in.",
@@ -372,6 +397,18 @@ func (r *AccessZoneResource) Update(ctx context.Context, req resource.UpdateRequ
 	if state.Name != plan.Name {
 		editValues.Name = plan.Name.ValueStringPointer()
 	}
+	settings, diags := helper.ZoneSettings(ctx, plan, state)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	editValues.HomeDirectoryUmask = settings.HomeDirectoryUmask
+	editValues.SkeletonDirectory = settings.SkeletonDirectory
+	editValues.CacheEntryExpiry = settings.CacheEntryExpiry
+	editValues.NegativeCacheEntryExpiry = settings.NegativeCacheEntryExpiry
+	editValues.MapUntrusted = settings.MapUntrusted
+	editValues.NetbiosName = settings.NetbiosName
+	editValues.IfsRestricted = settings.IfsRestricted
 	if !state.CustomAuthProviders.Equal(plan.CustomAuthProviders) {
 		resp.Diagnostics.Append(plan.CustomAuthProviders.ElementsAs(ctx, &editValues.AuthProviders, false)...)
 		if resp.Diagnostics.HasError() {
