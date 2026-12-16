@@ -21,7 +21,6 @@ import (
 	"context"
 	powerscale "dell/powerscale-go-client"
 	"fmt"
-	"slices"
 	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
@@ -30,7 +29,10 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -59,8 +61,10 @@ func (r *AccessZoneResource) Metadata(ctx context.Context, req resource.Metadata
 func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone.",
-		Description:         "This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone.",
+		MarkdownDescription: "This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone." +
+			" Destroying a zone leaves its base directory and the home directories OneFS created for its local users: OneFS never deletes data. OneFS refuses to move the base path while the local provider home directory template (`/ifs/<zone>/home/%U` by default) points under the old one.",
+		Description: "This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone." +
+			" Destroying a zone leaves its base directory and the home directories OneFS created for its local users: OneFS never deletes data. OneFS refuses to move the base path while the local provider home directory template (`/ifs/<zone>/home/%U` by default) points under the old one.",
 
 		Attributes: map[string]schema.Attribute{
 			"alternate_system_provider": schema.StringAttribute{
@@ -69,8 +73,8 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Computed:            true,
 			},
 			"custom_auth_providers": schema.ListAttribute{
-				Description:         "An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'.",
-				MarkdownDescription: "An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'.",
+				Description:         "An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'. OneFS creates the zone's own local provider (lsa-local-provider:<zone name>) with the zone and adds it after the listed ones; list it to choose its position.",
+				MarkdownDescription: "An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'. OneFS creates the zone's own local provider (`lsa-local-provider:<zone name>`) with the zone and adds it after the listed ones; list it to choose its position.",
 				Optional:            true,
 				Computed:            true,
 				ElementType:         types.StringType,
@@ -88,14 +92,24 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Computed:            true,
 			},
 			"create_path": schema.BoolAttribute{
-				Description:         "Determines if a path is created when a path does not exist.",
-				MarkdownDescription: "Determines if a path is created when a path does not exist.",
+				Description:         "Create the base directory (path) when it does not exist. Defaults to false, as in OneFS: the directory must then exist. Sent with a path change too; not read back from OneFS.",
+				MarkdownDescription: "Create the base directory (`path`) when it does not exist. Defaults to `false`, as in OneFS: the directory must then exist. Sent with a path change too; not read back from OneFS.",
+				Optional:            true,
 				Computed:            true,
+				Default:             booldefault.StaticBool(false),
+			},
+			"force_overlap": schema.BoolAttribute{
+				Description:         "Accept a base path that overlaps the base path of another zone. Defaults to false: OneFS then refuses an overlapping path. Sent with a create or a path change; not read back from OneFS.",
+				MarkdownDescription: "Accept a base path that overlaps the base path of another zone. Defaults to `false`: OneFS then refuses an overlapping path. Sent with a create or a path change; not read back from OneFS.",
+				Optional:            true,
+				Computed:            true,
+				Default:             booldefault.StaticBool(false),
 			},
 			"groupnet": schema.StringAttribute{
-				Description:         "Groupnet identifier. Cannot be updated.",
-				MarkdownDescription: "Groupnet identifier. Cannot be updated.",
+				Description:         "Groupnet identifier. OneFS cannot move a zone to another groupnet: changing it replaces the zone.",
+				MarkdownDescription: "Groupnet identifier. OneFS cannot move a zone to another groupnet: changing it replaces the zone.",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"home_directory_umask": schema.Int64Attribute{
 				Description:         "Specifies the permissions set on automatically created user home directories.",
@@ -229,8 +243,17 @@ func (r *AccessZoneResource) Create(ctx context.Context, req resource.CreateRequ
 			authProv[i] = "lsa-local-provider:" + v
 		}
 	}
+	// OneFS creates the zone's own local provider with the zone and refuses it in the create request (404):
+	// leave it out, then set the configured order once the zone exists.
+	ownLocal := "lsa-local-provider:" + plan.Name.ValueString()
+	createProv := make([]string, 0, len(authProv))
+	for _, v := range authProv {
+		if v != ownLocal {
+			createProv = append(createProv, v)
+		}
+	}
 
-	err := helper.CreateAccessZones(ctx, r.client, authProv, plan)
+	err := helper.CreateAccessZones(ctx, r.client, createProv, plan)
 	if err != nil {
 		errStr := constants.CreateAccessZoneErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
@@ -239,6 +262,15 @@ func (r *AccessZoneResource) Create(ctx context.Context, req resource.CreateRequ
 			message,
 		)
 		return
+	}
+	if len(createProv) != len(authProv) {
+		_, err = r.client.PscaleOpenAPIClient.ZonesApi.UpdateZonesv3Zone(ctx, plan.Name.ValueString()).
+			V3Zone(powerscale.V3ZoneExtendedExtended{AuthProviders: authProv}).Execute()
+		if err != nil {
+			errStr := constants.UpdateAccessZoneErrorMsg + "with error: "
+			resp.Diagnostics.AddError("Error setting the access zone auth providers", helper.GetErrorString(err, errStr))
+			// the zone exists: keep it in the state so that the next apply fixes the providers
+		}
 	}
 
 	zoneParam, err := helper.GetAllAccessZones(ctx, r.client)
@@ -259,6 +291,11 @@ func (r *AccessZoneResource) Create(ctx context.Context, req resource.CreateRequ
 		return
 	}
 	state.CustomAuthProviders = plan.CustomAuthProviders
+	if resp.Diagnostics.HasError() {
+		// providers not applied: record what OneFS has, the next plan shows the difference
+		state.CustomAuthProviders = state.AuthProviders
+	}
+	state.CreatePath, state.ForceOverlap = plan.CreatePath, plan.ForceOverlap
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -285,11 +322,8 @@ func (r *AccessZoneResource) Read(ctx context.Context, req resource.ReadRequest,
 		return
 	}
 
-	// The zone is looked up in the list: a zone deleted outside Terraform is just missing from it.
-	if !slices.ContainsFunc(result.Zones, func(z powerscale.V3ZoneExtended) bool {
-		return z.Name != nil && *z.Name == plan.Name.ValueString()
-	}) {
-		tflog.Info(ctx, "object not found on the cluster, removing it from the state")
+	if !helper.ZoneExists(plan.Name.ValueString(), result.Zones) {
+		tflog.Info(ctx, "access zone not found on the cluster, removing it from the state")
 		resp.State.RemoveResource(ctx)
 		return
 	}
@@ -302,6 +336,8 @@ func (r *AccessZoneResource) Read(ctx context.Context, req resource.ReadRequest,
 
 	customAuthProviders := helper.ExtractCustomAuthForInput(ctx, state, *plan)
 	state.CustomAuthProviders = customAuthProviders
+	// Request options OneFS does not return: keep them (false for a state written before they existed).
+	state.CreatePath, state.ForceOverlap = keepRequestOption(plan.CreatePath), keepRequestOption(plan.ForceOverlap)
 	// Save updated plan into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -330,6 +366,8 @@ func (r *AccessZoneResource) Update(ctx context.Context, req resource.UpdateRequ
 	editValues := powerscale.V3ZoneExtendedExtended{}
 	if state.Path != plan.Path {
 		editValues.Path = plan.Path.ValueStringPointer()
+		editValues.CreatePath = helper.KnownBoolPointer(plan.CreatePath)
+		editValues.ForceOverlap = helper.KnownBoolPointer(plan.ForceOverlap)
 	}
 	if state.Name != plan.Name {
 		editValues.Name = plan.Name.ValueStringPointer()
@@ -345,10 +383,24 @@ func (r *AccessZoneResource) Update(ctx context.Context, req resource.UpdateRequ
 			}
 		}
 	}
-	editParam := r.client.PscaleOpenAPIClient.ZonesApi.UpdateZonesv3Zone(ctx, state.ID.ValueString())
+	// OneFS renames the zone's local provider with the zone, but checks the providers of the same request
+	// against the current names: rename first, then set the providers on the renamed zone.
+	zoneID := state.ID.ValueString()
+	var providers []string
+	if editValues.Name != nil && editValues.AuthProviders != nil {
+		providers, editValues.AuthProviders = editValues.AuthProviders, nil
+	}
+	editParam := r.client.PscaleOpenAPIClient.ZonesApi.UpdateZonesv3Zone(ctx, zoneID)
 	editParam = editParam.V3Zone(editValues)
 
 	_, err := editParam.Execute()
+	providersFailed := false
+	if err == nil && providers != nil {
+		zoneID = *editValues.Name
+		_, err = r.client.PscaleOpenAPIClient.ZonesApi.UpdateZonesv3Zone(ctx, zoneID).
+			V3Zone(powerscale.V3ZoneExtendedExtended{AuthProviders: providers}).Execute()
+		providersFailed = err != nil
+	}
 	if err != nil {
 		errStr := constants.UpdateAccessZoneErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
@@ -356,7 +408,10 @@ func (r *AccessZoneResource) Update(ctx context.Context, req resource.UpdateRequ
 			"Error editing access zone",
 			message,
 		)
-		return
+		if !providersFailed {
+			return
+		}
+		// renamed but providers not applied: record the zone under its new name below
 	}
 
 	result, err := helper.GetAllAccessZones(ctx, r.client)
@@ -371,11 +426,15 @@ func (r *AccessZoneResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 
 	finalState, err := helper.GetSpecificZone(ctx, plan.Name.ValueString(), result.Zones)
-	finalState.CustomAuthProviders = plan.CustomAuthProviders
 	if err != nil {
 		resp.Diagnostics.AddError("Error reading access zone", err.Error())
 		return
 	}
+	finalState.CustomAuthProviders = plan.CustomAuthProviders
+	if providersFailed {
+		finalState.CustomAuthProviders = finalState.AuthProviders
+	}
+	finalState.CreatePath, finalState.ForceOverlap = plan.CreatePath, plan.ForceOverlap
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &finalState)...)
 }
@@ -397,7 +456,7 @@ func (r *AccessZoneResource) Delete(ctx context.Context, req resource.DeleteRequ
 		errStr := constants.DeleteAccessZoneErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(
-			"Error getting the list of access zones",
+			"Error deleting access zone",
 			message,
 		)
 	}
@@ -423,8 +482,18 @@ func (r *AccessZoneResource) ImportState(ctx context.Context, req resource.Impor
 		return
 	}
 	state.CustomAuthProviders = state.AuthProviders
+	// Request options OneFS does not return: an imported zone starts with the defaults.
+	state.CreatePath, state.ForceOverlap = types.BoolValue(false), types.BoolValue(false)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
+}
+
+// keepRequestOption keeps a request-only option from the prior state, false when the state predates it.
+func keepRequestOption(prior types.Bool) types.Bool {
+	if prior.IsNull() || prior.IsUnknown() {
+		return types.BoolValue(false)
+	}
+	return prior
 }
