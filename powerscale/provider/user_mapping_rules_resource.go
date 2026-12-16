@@ -413,6 +413,12 @@ func (r *UserMappingRulesResource) Read(ctx context.Context, req resource.ReadRe
 
 	rulesResponse, err := helper.GetUserMappingRulesByZone(ctx, r.client, state.Zone.ValueString())
 	if err != nil {
+		// The zone is gone (deleted outside Terraform), and its rules with it.
+		if helper.IsNotFound(err) {
+			tflog.Info(ctx, "zone not found on the cluster, removing its user mapping rules from the state")
+			resp.State.RemoveResource(ctx)
+			return
+		}
 		resp.Diagnostics.AddError("error getting user mapping rules", err.Error())
 		return
 	}

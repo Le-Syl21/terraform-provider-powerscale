@@ -96,6 +96,8 @@ type AccessZoneResourceModel struct {
 	CacheEntryExpiry types.Int64 `tfsdk:"cache_entry_expiry"`
 	// Determines if a path is created when a path does not exist.
 	CreatePath types.Bool `tfsdk:"create_path"`
+	// Accept a base path that overlaps another zone (request option, not returned by OneFS).
+	ForceOverlap types.Bool `tfsdk:"force_overlap"`
 	// Groupnet identifier
 	Groupnet types.String `tfsdk:"groupnet"`
 	// Specifies the permissions set on automatically created user home directories.

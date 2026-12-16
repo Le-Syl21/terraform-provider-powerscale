@@ -25,11 +25,17 @@ resource "powerscale_accesszone" "zone" {
   name = "testAccessZoneSample"
 
   # Required Groupnet identifier to be assoicated with this access zone
-  # Note can not be changed after the access zone is created
+  # Note OneFS cannot move a zone to another groupnet: changing it replaces the zone
   groupnet = "groupnet0"
 
   # Required Specifies the access zone base directory path
-  path = "/ifs"
+  path = "/ifs/testAccessZoneSample"
+
+  # Optional: create the base directory if it does not exist (default false, as in OneFS)
+  create_path = true
+
+  # Optional: accept a base path that overlaps another zone (default false: OneFS refuses it)
+  # force_overlap = true
 
   # Optional pecifies the list of authentication providers available on this access zone
   # A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'.
@@ -41,6 +47,7 @@ resource "powerscale_accesszone" "zone" {
     "lsa-activedirectory-provider:adsProviderName",
     "lsa-ldap-provider:testProvider",
   ]
+
 }
 
 # After the execution of above resource block, accesszone would have been created on the PowerScale array. For more information, Please check the terraform state file. 
