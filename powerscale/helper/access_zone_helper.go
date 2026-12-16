@@ -99,8 +99,9 @@ func GetAllAccessZones(ctx context.Context, client *client.Client) (*powerscale.
 
 // CreateAccessZones Creates an Access Zone.
 func CreateAccessZones(ctx context.Context, client *client.Client, authProv []string, plan *models.AccessZoneResourceModel) error {
-	forceOverlap := true
-	createPath := false
+	// Request options (OneFS defaults: false): create the base directory, accept a path overlapping another zone.
+	createPath := plan.CreatePath.ValueBool()
+	forceOverlap := plan.ForceOverlap.ValueBool()
 	createParam := client.PscaleOpenAPIClient.ZonesApi.CreateZonesv3Zone(ctx)
 	createParam = createParam.V3Zone(powerscale.V3Zone{
 		AuthProviders: authProv,
@@ -113,6 +114,16 @@ func CreateAccessZones(ctx context.Context, client *client.Client, authProv []st
 
 	_, _, err := createParam.Execute()
 	return err
+}
+
+// ZoneExists reports whether the list holds a zone with this name.
+func ZoneExists(name string, zoneList []powerscale.V3ZoneExtended) bool {
+	for _, z := range zoneList {
+		if z.Name != nil && *z.Name == name {
+			return true
+		}
+	}
+	return false
 }
 
 // GetSpecificZone returns a specific zone or an error.

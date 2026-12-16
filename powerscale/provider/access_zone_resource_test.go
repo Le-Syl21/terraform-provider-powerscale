@@ -18,6 +18,7 @@ limitations under the License.
 package provider
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"terraform-provider-powerscale/powerscale/helper"
@@ -365,3 +366,69 @@ resource "powerscale_accesszone" "zone" {
 	custom_auth_providers = ["fakeAuthProvider"]
   }
 `
+
+// TestAccAccessZoneResourceLifecycle covers a zone on a new directory (create_path), the zone's own
+// local provider listed in custom_auth_providers (OneFS creates it with the zone and refuses it in the
+// create request), a rename together with a provider change, and a zone deleted outside Terraform.
+func TestAccAccessZoneResourceLifecycle(t *testing.T) {
+	zoneConfig := func(name string) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_accesszone" "lifecycle" {
+	name                  = "%[1]s"
+	groupnet              = "groupnet0"
+	path                  = "/ifs/tfaccZoneLifecycle"
+	create_path           = true
+	custom_auth_providers = ["lsa-local-provider:%[1]s", "lsa-file-provider:System"]
+}
+`, name)
+	}
+	name := "powerscale_accesszone.lifecycle"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy: func(_ *terraform.State) error {
+			// OneFS keeps the base directory of a deleted zone.
+			_, _, _ = testAccSessionClient(t).PscaleOpenAPIClient.NamespaceApi.
+				DeleteDirectory(context.Background(), "ifs/tfaccZoneLifecycle").Recursive(true).Execute()
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{
+				Config: zoneConfig("tfaccZoneLifecycle"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "auth_providers.#", "2"),
+					resource.TestCheckResourceAttr(name, "auth_providers.0", "lsa-local-provider:tfaccZoneLifecycle"),
+					resource.TestCheckResourceAttr(name, "create_path", "true"),
+					resource.TestCheckResourceAttr(name, "force_overlap", "false"),
+				),
+			},
+			// OneFS renames the local provider with the zone.
+			{
+				Config: zoneConfig("tfaccZoneLifecycle2"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "name", "tfaccZoneLifecycle2"),
+					resource.TestCheckResourceAttr(name, "auth_providers.0", "lsa-local-provider:tfaccZoneLifecycle2"),
+				),
+			},
+			// Deleted outside Terraform: the plan re-creates it instead of failing.
+			{
+				PreConfig: func() {
+					_, err := testAccSessionClient(t).PscaleOpenAPIClient.ZonesApi.
+						DeleteZonesv3Zone(context.Background(), "tfaccZoneLifecycle2").Execute()
+					if err != nil {
+						t.Fatalf("could not delete the zone outside Terraform: %v", err)
+					}
+				},
+				Config: zoneConfig("tfaccZoneLifecycle2"),
+				Check:  resource.TestCheckResourceAttr(name, "auth_providers.0", "lsa-local-provider:tfaccZoneLifecycle2"),
+			},
+			{
+				ResourceName:            name,
+				ImportState:             true,
+				ImportStateId:           "tfaccZoneLifecycle2",
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_path"},
+			},
+		},
+	})
+}
