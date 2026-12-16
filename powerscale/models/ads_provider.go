@@ -228,6 +228,8 @@ type AdsProviderResourceModel struct {
 	OrganizationalUnit types.String `tfsdk:"organizational_unit"`
 	// Specifies the password used during domain join.
 	Password types.String `tfsdk:"password"`
+	// Write-only join password (never stored).
+	PasswordWO types.String `tfsdk:"password_wo"`
 	// Resets the secure channel to the primary domain.
 	ResetSchannel types.Bool `tfsdk:"reset_schannel"`
 	// Check the provider for filtered lists of findable and unfindable users and groups.

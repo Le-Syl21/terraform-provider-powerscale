@@ -26,12 +26,14 @@ import (
 	"terraform-provider-powerscale/powerscale/helper"
 	"terraform-provider-powerscale/powerscale/models"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -323,12 +325,24 @@ func (r *AdsProviderResource) Schema(ctx context.Context, req resource.SchemaReq
 				Optional:            true,
 			},
 			"password": schema.StringAttribute{
-				Description: "Specifies the password used during domain join. " +
+				Description:         "Specifies the password used during domain join. Stored in clear in the state: use password_wo instead.",
+				MarkdownDescription: "Specifies the password used during domain join. Stored in clear in the state: use `password_wo` instead.",
+				DeprecationMessage:  "Stored in clear in the state. Use password_wo (write-only, Terraform 1.11 or later) instead.",
+				Optional:            true,
+				Sensitive:           true,
+				Validators: []validator.String{
+					stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("password_wo")),
+					stringvalidator.ConflictsWith(path.MatchRoot("password_wo")),
+				},
+			},
+			"password_wo": schema.StringAttribute{
+				Description: "Password of `user`, used to join the domain (create) and sent with updates. Write-only: never stored in the plan or the state. " +
 					"Required, with user, only to join: OneFS never returns them, so an imported provider needs neither.",
-				MarkdownDescription: "Specifies the password used during domain join. " +
+				MarkdownDescription: "Password of `user`, used to join the domain (create) and sent with updates. Write-only: never stored in the plan or the state. " +
 					"Required, with `user`, only to join: OneFS never returns them, so an imported provider needs neither.",
 				Optional:  true,
 				Sensitive: true,
+				WriteOnly: true,
 			},
 			"reset_schannel": schema.BoolAttribute{
 				Description:         "Resets the secure channel to the primary domain.",
@@ -475,6 +489,14 @@ func (r *AdsProviderResource) Create(ctx context.Context, req resource.CreateReq
 			fmt.Sprintf("Could not read ads param with error: %s", message),
 		)
 		return
+	}
+	passwordWO, diags := helper.WriteOnlyString(ctx, req.Config, path.Root("password_wo"), true)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if passwordWO != nil {
+		adsToCreate.Password = *passwordWO
 	}
 	adsID, err := helper.CreateAdsProvider(ctx, r.client, adsToCreate)
 	if err != nil {
@@ -635,6 +657,14 @@ func (r *AdsProviderResource) Update(ctx context.Context, req resource.UpdateReq
 		)
 		return
 	}
+	passwordWO, diags := helper.WriteOnlyString(ctx, req.Config, path.Root("password_wo"), true)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if passwordWO != nil {
+		adsToUpdate.Password = passwordWO
+	}
 	err = helper.UpdateAdsProvider(ctx, r.client, adsID, adsToUpdate)
 	if err != nil {
 		errStr := constants.UpdateAdsProviderErrorMsg + "with error: "
@@ -757,18 +787,19 @@ func (r *AdsProviderResource) ModifyPlan(ctx context.Context, req resource.Modif
 		}
 		return
 	}
-	var user, password types.String
+	var user, password, passwordWO types.String
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("user"), &user)...)
 	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password"), &password)...)
+	resp.Diagnostics.Append(req.Config.GetAttribute(ctx, path.Root("password_wo"), &passwordWO)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	if user.IsNull() {
 		resp.Diagnostics.AddAttributeError(path.Root("user"), "Missing join user",
-			"user (and password) are required to join the domain when the provider is created.")
+			"user (and password_wo) are required to join the domain when the provider is created.")
 	}
-	if password.IsNull() {
-		resp.Diagnostics.AddAttributeError(path.Root("password"), "Missing join password",
-			"password is required to join the domain when the provider is created.")
+	if password.IsNull() && passwordWO.IsNull() {
+		resp.Diagnostics.AddAttributeError(path.Root("password_wo"), "Missing join password",
+			"password_wo is required to join the domain when the provider is created.")
 	}
 }

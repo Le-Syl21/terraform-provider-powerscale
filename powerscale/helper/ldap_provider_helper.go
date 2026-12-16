@@ -40,6 +40,9 @@ func UpdateLdapProviderResourceState(ctx context.Context, ldapProviderModel *mod
 	if err = CopyFields(ctx, ldapProviderResponse, ldapProviderModel); err != nil {
 		return
 	}
+	// Not returned by OneFS: the write-only password is never stored, its version only lives in Terraform.
+	ldapProviderModel.BindPasswordWO = types.StringNull()
+	ldapProviderModel.BindPasswordWOVersion = originModel.BindPasswordWOVersion
 
 	if len(originModel.FindableGroups.Elements()) != 0 && IsListValueEquals(originModel.FindableGroups, ldapProviderModel.FindableGroups) {
 		ldapProviderModel.FindableGroups = originModel.FindableGroups
@@ -191,7 +194,7 @@ func GetLdapProvider(ctx context.Context, client *client.Client, ldapProviderNam
 }
 
 // CreateLdapProvider Creates a LdapProvider.
-func CreateLdapProvider(ctx context.Context, client *client.Client, plan *models.LdapProviderModel) (err error) {
+func CreateLdapProvider(ctx context.Context, client *client.Client, plan *models.LdapProviderModel, bindPasswordWO *string) (err error) {
 	onfsVersion, err := client.GetOnefsVersion()
 	if err != nil {
 		return fmt.Errorf("failed to get OneFS version: %v", err)
@@ -202,6 +205,9 @@ func CreateLdapProvider(ctx context.Context, client *client.Client, plan *models
 		// Get param from tf input
 		if err = ReadFromState(ctx, plan, &ldapToCreate); err != nil {
 			return
+		}
+		if bindPasswordWO != nil {
+			ldapToCreate.BindPassword = bindPasswordWO
 		}
 		createParam := client.PscaleOpenAPIClient.AuthApi.CreateAuthv16ProvidersLdapItem(ctx)
 		if !plan.IgnoreUnresolvableServerURIs.IsNull() && !plan.IgnoreUnresolvableServerURIs.IsUnknown() {
@@ -222,6 +228,9 @@ func CreateLdapProvider(ctx context.Context, client *client.Client, plan *models
 		if err = ReadFromState(ctx, plan, &ldapToCreate); err != nil {
 			return
 		}
+		if bindPasswordWO != nil {
+			ldapToCreate.BindPassword = bindPasswordWO
+		}
 		createParam := client.PscaleOpenAPIClient.AuthApi.CreateAuthv11ProvidersLdapItem(ctx)
 		if !plan.IgnoreUnresolvableServerURIs.IsNull() && !plan.IgnoreUnresolvableServerURIs.IsUnknown() {
 			createParam = createParam.Force(plan.IgnoreUnresolvableServerURIs.ValueBool())
@@ -237,7 +246,7 @@ func CreateLdapProvider(ctx context.Context, client *client.Client, plan *models
 }
 
 // UpdateLdapProvider Updates a LdapProvider parameters.
-func UpdateLdapProvider(ctx context.Context, client *client.Client, state *models.LdapProviderModel, plan *models.LdapProviderModel) (err error) {
+func UpdateLdapProvider(ctx context.Context, client *client.Client, state *models.LdapProviderModel, plan *models.LdapProviderModel, bindPasswordWO *string) (err error) {
 
 	if !plan.Groupnet.IsUnknown() && !state.Groupnet.Equal(plan.Groupnet) {
 		return fmt.Errorf("may not change ldap provider's groupnet")
@@ -253,6 +262,9 @@ func UpdateLdapProvider(ctx context.Context, client *client.Client, state *model
 		// Get param from tf input
 		if err = ReadFromState(ctx, plan, &ldapToUpdate); err != nil {
 			return
+		}
+		if bindPasswordWO != nil {
+			ldapToUpdate.BindPassword = bindPasswordWO
 		}
 		updateParam := client.PscaleOpenAPIClient.AuthApi.UpdateAuthv16ProvidersLdapById(ctx, state.Name.ValueString())
 		if !plan.IgnoreUnresolvableServerURIs.IsNull() && !plan.IgnoreUnresolvableServerURIs.IsUnknown() {
@@ -273,6 +285,9 @@ func UpdateLdapProvider(ctx context.Context, client *client.Client, state *model
 		// Get param from tf input
 		if err = ReadFromState(ctx, plan, &ldapToUpdate); err != nil {
 			return
+		}
+		if bindPasswordWO != nil {
+			ldapToUpdate.BindPassword = bindPasswordWO
 		}
 		updateParam := client.PscaleOpenAPIClient.AuthApi.UpdateAuthv11ProvidersLdapById(ctx, state.Name.ValueString())
 		if !plan.IgnoreUnresolvableServerURIs.IsNull() && !plan.IgnoreUnresolvableServerURIs.IsUnknown() {
