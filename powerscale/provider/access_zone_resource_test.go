@@ -432,3 +432,92 @@ resource "powerscale_accesszone" "lifecycle" {
 		},
 	})
 }
+
+// TestAccAccessZoneResourceSettings sets the zone settings, changes them, puts the OneFS defaults back,
+// and checks that settings left out of the configuration keep their cluster value.
+func TestAccAccessZoneResourceSettings(t *testing.T) {
+	zoneConfig := func(settings string) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_accesszone" "settings" {
+	name        = "tfaccZoneSettings"
+	groupnet    = "groupnet0"
+	path        = "/ifs/tfaccZoneSettings"
+	create_path = true
+%s
+}
+`, settings)
+	}
+	name := "powerscale_accesszone.settings"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy: func(_ *terraform.State) error {
+			_, _, _ = testAccSessionClient(t).PscaleOpenAPIClient.NamespaceApi.
+				DeleteDirectory(context.Background(), "ifs/tfaccZoneSettings").Recursive(true).Execute()
+			return nil
+		},
+		Steps: []resource.TestStep{
+			// Validated at plan time (OneFS accepts an octal mask up to 777).
+			{
+				Config:      zoneConfig("home_directory_umask = 512"),
+				ExpectError: regexp.MustCompile(`must be between 0 and 511`),
+			},
+			// No setting configured: OneFS defaults.
+			{
+				Config: zoneConfig(""),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "home_directory_umask", "63"),
+					resource.TestCheckResourceAttr(name, "cache_entry_expiry", "14400"),
+					resource.TestCheckResourceAttr(name, "ifs_restricted.#", "0"),
+				),
+			},
+			{
+				Config: zoneConfig(`
+	home_directory_umask        = 18
+	skeleton_directory          = "/usr/share/skel"
+	cache_entry_expiry          = 3600
+	negative_cache_entry_expiry = 120
+	map_untrusted               = "TFACC"
+	netbios_name                = "TFACCZONE"
+	ifs_restricted              = [{ id = "UID:0" }]
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "home_directory_umask", "18"),
+					resource.TestCheckResourceAttr(name, "cache_entry_expiry", "3600"),
+					resource.TestCheckResourceAttr(name, "negative_cache_entry_expiry", "120"),
+					resource.TestCheckResourceAttr(name, "map_untrusted", "TFACC"),
+					resource.TestCheckResourceAttr(name, "netbios_name", "TFACCZONE"),
+					resource.TestCheckResourceAttr(name, "ifs_restricted.0.name", "root"),
+					resource.TestCheckResourceAttr(name, "ifs_restricted.0.type", "user"),
+				),
+			},
+			// Unconfigured settings keep the cluster value.
+			{
+				Config: zoneConfig(`
+	cache_entry_expiry = 3600
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "home_directory_umask", "18"),
+					resource.TestCheckResourceAttr(name, "netbios_name", "TFACCZONE"),
+					resource.TestCheckResourceAttr(name, "ifs_restricted.#", "1"),
+				),
+			},
+			// Back to the OneFS defaults.
+			{
+				Config: zoneConfig(`
+	home_directory_umask        = 63
+	cache_entry_expiry          = 14400
+	negative_cache_entry_expiry = 60
+	map_untrusted               = ""
+	netbios_name                = ""
+	ifs_restricted              = []
+`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "home_directory_umask", "63"),
+					resource.TestCheckResourceAttr(name, "map_untrusted", ""),
+					resource.TestCheckResourceAttr(name, "ifs_restricted.#", "0"),
+				),
+			},
+		},
+	})
+}

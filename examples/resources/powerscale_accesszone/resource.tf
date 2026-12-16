@@ -48,6 +48,14 @@ resource "powerscale_accesszone" "zone" {
     "lsa-ldap-provider:testProvider",
   ]
 
+  # Optional zone settings: left out, they keep the values on the cluster
+  # home_directory_umask        = 63 # decimal value of the octal mask 077
+  # skeleton_directory          = "/usr/share/skel"
+  # cache_entry_expiry          = 14400
+  # negative_cache_entry_expiry = 60
+  # map_untrusted               = ""
+  # netbios_name                = ""
+  # ifs_restricted              = [{ id = "UID:0" }]
 }
 
 # After the execution of above resource block, accesszone would have been created on the PowerScale array. For more information, Please check the terraform state file. 
