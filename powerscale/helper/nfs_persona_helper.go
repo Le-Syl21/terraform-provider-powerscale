@@ -85,10 +85,13 @@ func keepNestedState(attrs map[string]schema.Attribute) map[string]schema.Attrib
 func canonicalPersona(id string) string {
 	prefix, name, found := strings.Cut(id, ":")
 	if !found {
-		return strings.ToLower(id)
+		prefix, name = "", id
 	}
 	if domain, user, ok := strings.Cut(name, `\`); ok {
 		name = user + "@" + domain
+	}
+	if prefix == "" {
+		return strings.ToLower(name)
 	}
 	return strings.ToLower(prefix + ":" + name)
 }

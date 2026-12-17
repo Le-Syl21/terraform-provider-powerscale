@@ -28,6 +28,7 @@ import (
 
 	"github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 )
@@ -157,22 +158,30 @@ func TestAccS3BucketResourceErrorUpdate(t *testing.T) {
 					resource.TestCheckResourceAttr("powerscale_s3_bucket.bucket_test", "id", bucketName),
 				),
 			},
-			// Update
+			// OneFS cannot change the zone, name, path or owner of a bucket: a change replaces it
 			{
-				Config:      ProviderConfig + S3BucketResourceConfigUpdateZone,
-				ExpectError: regexp.MustCompile(".Zone"),
+				Config:             ProviderConfig + S3BucketResourceConfigUpdateZone,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   bucketReplaced,
 			},
 			{
-				Config:      ProviderConfig + S3BucketResourceConfigUpdateName,
-				ExpectError: regexp.MustCompile(".Name"),
+				Config:             ProviderConfig + S3BucketResourceConfigUpdateName,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   bucketReplaced,
 			},
 			{
-				Config:      ProviderConfig + S3BucketResourceConfigUpdatePath,
-				ExpectError: regexp.MustCompile(".Path"),
+				Config:             ProviderConfig + S3BucketResourceConfigUpdatePath,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   bucketReplaced,
 			},
 			{
-				Config:      ProviderConfig + S3BucketResourceConfigUpdateOwner,
-				ExpectError: regexp.MustCompile(".Owner"),
+				Config:             ProviderConfig + S3BucketResourceConfigUpdateOwner,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   bucketReplaced,
 			},
 			// Update get error
 			{
@@ -330,6 +339,12 @@ resource "powerscale_filesystem" "file_system_test" {
 	   }
 	}
 `, bucketName)
+
+var bucketReplaced = resource.ConfigPlanChecks{
+	PostApplyPostRefresh: []plancheck.PlanCheck{
+		plancheck.ExpectResourceAction("powerscale_s3_bucket.bucket_test", plancheck.ResourceActionReplace),
+	},
+}
 
 var S3BucketResourceConfig = FileSystemResourceConfigCommon6 + fmt.Sprintf(`
 resource "powerscale_s3_bucket" "bucket_test" {
