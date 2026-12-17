@@ -100,6 +100,7 @@ var NfsAliasDatasourceGetWithQueryParam = NfsAliasResourceConfig + `
 data "powerscale_nfs_alias" "export_datasource_test" {
 	depends_on = [powerscale_nfs_alias.example]
 	filter {
+        zone  = "dev-tcz"
         dir   = "ASC"
 		limit = 10
         sort  = "name"
@@ -111,6 +112,7 @@ var NfsAliasDatasourceGetAllConfig = NfsAliasResourceConfig + `
 data "powerscale_nfs_alias" "alias_datasource_test" {
 	depends_on = [powerscale_nfs_alias.example]
   	filter {
+		zone  = "dev-tcz"
 		limit = 1
 	}
 }

@@ -27,8 +27,11 @@ import (
 	"terraform-provider-powerscale/powerscale/helper"
 	"terraform-provider-powerscale/powerscale/models"
 
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -66,15 +69,20 @@ func (r *NfsAliasResource) Schema(ctx context.Context, req resource.SchemaReques
 				Required:            true,
 			},
 			"path": schema.StringAttribute{
-				Description:         "Specifies the path to which the alias points.",
-				MarkdownDescription: "Specifies the path to which the alias points.",
+				Description:         "Specifies the path to which the alias points. Changing it replaces the alias.",
+				MarkdownDescription: "Specifies the path to which the alias points. Changing it replaces the alias.",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"zone": schema.StringAttribute{
-				Description:         "Specifies the zone in which the alias is valid.",
-				MarkdownDescription: "Specifies the zone in which the alias is valid.",
+				Description:         "Specifies the zone in which the alias is valid. Changing it replaces the alias.",
+				MarkdownDescription: "Specifies the zone in which the alias is valid. Changing it replaces the alias.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+				},
 			},
 			"health": schema.StringAttribute{
 				Description:         "Specifies whether the alias is usable.",
@@ -85,6 +93,7 @@ func (r *NfsAliasResource) Schema(ctx context.Context, req resource.SchemaReques
 				Description:         "Specifies a string which represents the unique location of the alias.",
 				MarkdownDescription: "Specifies a string which represents the unique location of the alias.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("name"))},
 			},
 		},
 	}
@@ -262,7 +271,8 @@ func (r *NfsAliasResource) ImportState(ctx context.Context, req resource.ImportS
 	if zoneName != "" {
 		plan.Zone = types.StringValue(zoneName)
 	}
-	plan.Name = types.StringValue("/" + aliasName)
+	// the name as written in the configuration ("/alias") is accepted as well as without its slash
+	plan.Name = types.StringValue("/" + strings.TrimPrefix(aliasName, "/"))
 
 	diags := helper.ReadNfsAlias(ctx, r.client, plan, &state)
 	if diags.HasError() {

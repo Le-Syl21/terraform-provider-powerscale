@@ -24,7 +24,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
-	"math/big"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -148,7 +147,7 @@ func CopyFields(ctx context.Context, source, destination interface{}) error {
 				destinationFieldValue = types.Int64Value(int64(sourceField.Uint())) // #nosec G115 --- validated, Error returned if value is too large for int64
 			case reflect.Float32, reflect.Float64:
 				// destinationFieldValue = types.Float64Value(sourceField.Float())
-				destinationFieldValue = types.NumberValue(big.NewFloat(sourceField.Float()))
+				destinationFieldValue = FloatNumber(sourceField)
 			case reflect.Bool:
 				destinationFieldValue = types.BoolValue(sourceField.Bool())
 			case reflect.Array, reflect.Slice:
@@ -302,7 +301,7 @@ func copySliceToTargetField(ctx context.Context, fields interface{}) types.List 
 				case reflect.String:
 					valueMap[tag] = types.StringValue(eleField.String())
 				case reflect.Float32, reflect.Float64:
-					valueMap[tag] = types.NumberValue(big.NewFloat(eleField.Float()))
+					valueMap[tag] = FloatNumber(eleField)
 				}
 			}
 			object, _ := types.ObjectValue(attrTypeMap, valueMap)
