@@ -835,6 +835,15 @@ func OwnerChangeError(dirPath string, err error) string {
 	return fmt.Sprintf("Could not set the owner and group of %s: %s", dirPath, message)
 }
 
+// MoveFileSystem renames or moves a directory in place, with its contents.
+func MoveFileSystem(ctx context.Context, client *client.Client, from, to string) error {
+	_, _, err := client.PscaleOpenAPIClient.NamespaceApi.MoveDirectory(ctx, from).XIsiIfsSetLocation("/namespace/" + to).Execute()
+	if err != nil {
+		return fmt.Errorf("could not move /%s to /%s: %s", from, to, apiErrorMessage(err))
+	}
+	return nil
+}
+
 var posixMode = regexp.MustCompile(`^[0-7]{3,4}$`)
 
 // syncAccessControl reads a POSIX access_control back from the directory mode, so that a mode changed
