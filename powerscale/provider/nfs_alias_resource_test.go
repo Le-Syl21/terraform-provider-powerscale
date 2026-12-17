@@ -24,6 +24,7 @@ import (
 	"github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 	"github.com/stretchr/testify/assert"
 )
@@ -56,6 +57,18 @@ func TestAccNfsAliasResource(t *testing.T) {
 				Config: ProviderConfig + NfsAliasResourceConfigUpdate,
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("powerscale_nfs_alias.example", "name", "/NfsAlias_Update"),
+				),
+			},
+			// a new path is applied in place
+			{
+				Config: ProviderConfig + NfsAliasResourceConfigUpdatePath,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction("powerscale_nfs_alias.example", plancheck.ResourceActionUpdate),
+					},
+				},
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("powerscale_nfs_alias.example", "path", "/ifs/data/NfsAliasPath"),
 				),
 			},
 		},
@@ -236,6 +249,14 @@ var NfsAliasResourceConfigUpdate = `
 resource "powerscale_nfs_alias" "example" {
    name = "/NfsAlias_Update"
    path = "/ifs/data"
+   zone = "dev-tcz"
+  }
+`
+
+var NfsAliasResourceConfigUpdatePath = `
+resource "powerscale_nfs_alias" "example" {
+   name = "/NfsAlias_Update"
+   path = "/ifs/data/NfsAliasPath"
    zone = "dev-tcz"
   }
 `

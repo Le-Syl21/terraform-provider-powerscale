@@ -69,10 +69,9 @@ func (r *NfsAliasResource) Schema(ctx context.Context, req resource.SchemaReques
 				Required:            true,
 			},
 			"path": schema.StringAttribute{
-				Description:         "Specifies the path to which the alias points. Changing it replaces the alias.",
-				MarkdownDescription: "Specifies the path to which the alias points. Changing it replaces the alias.",
+				Description:         "Specifies the path to which the alias points.",
+				MarkdownDescription: "Specifies the path to which the alias points.",
 				Required:            true,
-				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"zone": schema.StringAttribute{
 				Description:         "Specifies the zone in which the alias is valid. Changing it replaces the alias.",
@@ -196,12 +195,8 @@ func (r *NfsAliasResource) Update(ctx context.Context, req resource.UpdateReques
 		)
 		return
 	}
-	if state.Path != plan.Path {
-		resp.Diagnostics.AddError(
-			"Error updating nfs alias",
-			"Path can't be updated",
-		)
-		return
+	if !state.Path.Equal(plan.Path) {
+		editValues.Path = plan.Path.ValueStringPointer()
 	}
 	if state.Name != plan.Name {
 		editValues.Name = plan.Name.ValueStringPointer()
