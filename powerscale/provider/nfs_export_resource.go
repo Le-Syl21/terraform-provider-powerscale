@@ -30,6 +30,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -174,6 +177,7 @@ func (r *NfsExportResource) Schema(ctx context.Context, req resource.SchemaReque
 				Description:         "Specifies the system-assigned ID for the export. This ID is returned when an export is created through the POST method.",
 				MarkdownDescription: "Specifies the system-assigned ID for the export. This ID is returned when an export is created through the POST method.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"link_max": schema.Int64Attribute{
 				Description:         "Specifies the reported maximum number of links to a file. This parameter does not affect server behavior, but is included to accommodate legacy client requirements.",
@@ -753,17 +757,22 @@ func (r *NfsExportResource) Schema(ctx context.Context, req resource.SchemaReque
 				Computed:            true,
 			},
 			"zone": schema.StringAttribute{
-				Description:         "Specifies the zone in which the export is valid. Cannot be changed once set",
-				MarkdownDescription: "Specifies the zone in which the export is valid. Cannot be changed once set",
+				Description:         "Specifies the zone in which the export is valid. Changing it replaces the export.",
+				MarkdownDescription: "Specifies the zone in which the export is valid. Changing it replaces the export.",
 				Optional:            true,
 				Computed:            true,
 				CustomType:          models.CaseInsensitiveStringType{},
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
+				},
 				Validators: []validator.String{
 					stringvalidator.LengthAtLeast(1),
 				},
 			},
 		},
 	}
+	helper.KeepNfsMappingState(resp.Schema.Attributes)
 }
 
 // Configure - defines configuration for nfs export resource.

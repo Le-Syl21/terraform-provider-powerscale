@@ -22,6 +22,7 @@ import (
 	powerscale "dell/powerscale-go-client"
 	"strconv"
 	"strings"
+	"time"
 
 	"fmt"
 	"terraform-provider-powerscale/client"
@@ -30,6 +31,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
 // CreateNfsAlias created the Nfs alias on the array.
@@ -54,7 +56,7 @@ func CreateNfsAlias(ctx context.Context, client *client.Client, plan models.NfsA
 	}
 
 	_, _, err2 := zoneParam.V2NfsAlias(toCreate).Execute()
-	if err2 != nil {
+	if err2 != nil && !nfsAliasCreatedAnyway(ctx, client, toCreate, plan.Zone.ValueString()) {
 		errStr := constants.CreateNfsAliasErrorMsg + " with error: "
 		message := GetErrorString(err2, errStr)
 		diags.AddError(
@@ -70,6 +72,11 @@ func CreateNfsAlias(ctx context.Context, client *client.Client, plan models.NfsA
 		checkParam = checkParam.Zone(plan.Zone.ValueString())
 	}
 	nfsAliases, _, err := checkParam.Execute()
+	for retry := 0; err != nil && retry < 30 && !IsNotFound(err); retry++ {
+		// same transient 500 as the create while the NFS service starts: the alias exists, read it again
+		time.Sleep(time.Second)
+		nfsAliases, _, err = checkParam.Execute()
+	}
 	if err != nil {
 		errStr := constants.ReadNfsAliasErrorMsg + " with error: "
 		message := GetErrorString(err, errStr)
@@ -101,6 +108,39 @@ func CreateNfsAlias(ctx context.Context, client *client.Client, plan models.NfsA
 	}
 
 	return diags
+}
+
+// nfsAliasCreatedAnyway tells whether a failed create did create the alias: for a few seconds after the NFS
+// service is turned on, OneFS answers 500 (STATUS_UNSUCCESSFUL) and creates the alias all the same.
+func nfsAliasCreatedAnyway(ctx context.Context, client *client.Client, toCreate powerscale.V2NfsAlias, zone string) bool {
+	req := client.PscaleOpenAPIClient.ProtocolsApi.GetProtocolsv2NfsAlias(ctx, toCreate.Name)
+	if zone != "" {
+		req = req.Zone(zone)
+	}
+	resp, _, err := req.Execute()
+	if err != nil || resp == nil {
+		return false
+	}
+	for _, a := range resp.Aliases {
+		if a.GetName() == toCreate.Name && a.GetPath() == toCreate.Path {
+			tflog.Warn(ctx, "OneFS reported an error but created the nfs alias", map[string]interface{}{"name": toCreate.Name})
+			return true
+		}
+	}
+	return false
+}
+
+// NfsAliasExists tells whether the alias is on the cluster; the error is set when that cannot be known.
+func NfsAliasExists(ctx context.Context, client *client.Client, name, zone string) (bool, error) {
+	req := client.PscaleOpenAPIClient.ProtocolsApi.GetProtocolsv2NfsAlias(ctx, name)
+	if zone != "" {
+		req = req.Zone(zone)
+	}
+	_, _, err := req.Execute()
+	if IsNotFound(err) {
+		return false, nil
+	}
+	return err == nil, err
 }
 
 // UpdateNfsAlias Update a particular nfs alias

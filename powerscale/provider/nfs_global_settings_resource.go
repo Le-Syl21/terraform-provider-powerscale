@@ -21,8 +21,10 @@ import (
 	"context"
 	powerscale "dell/powerscale-go-client"
 	"fmt"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/helper"
@@ -191,6 +193,7 @@ func (r *NfsGlobalSettingsResource) Create(ctx context.Context, req resource.Cre
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	r.reportNotApplied(plan, state, &resp.Diagnostics)
 	tflog.Info(ctx, "Done with Create nfs global settings resource")
 }
 
@@ -291,7 +294,18 @@ func (r *NfsGlobalSettingsResource) Update(ctx context.Context, req resource.Upd
 
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+	r.reportNotApplied(plan, state, &resp.Diagnostics)
 	tflog.Info(ctx, "Done with Update nfs global settings resource")
+}
+
+// reportNotApplied turns settings OneFS accepted but did not apply into an error (the state keeps what the
+// cluster holds, so the next plan shows them again) instead of an "inconsistent result after apply".
+func (r *NfsGlobalSettingsResource) reportNotApplied(plan, state models.NfsGlobalSettingsModel, diags *diag.Diagnostics) {
+	if left := helper.NfsGlobalSettingsNotApplied(plan, state); len(left) > 0 {
+		diags.AddError("Error updating nfs global settings",
+			"OneFS accepted but did not apply: "+strings.Join(left, ", ")+
+				". nfsv3_rdma_enabled needs RDMA-capable network interfaces on the cluster.")
+	}
 }
 
 // Delete deletes the resource.
