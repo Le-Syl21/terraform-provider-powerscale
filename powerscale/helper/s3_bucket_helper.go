@@ -23,6 +23,9 @@ import (
 	"fmt"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/models"
+
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 // ListS3Buckets list S3 Bucket entities.
@@ -121,4 +124,20 @@ func ValidateS3BucketUpdate(plan models.S3BucketResource, state models.S3BucketR
 	}
 
 	return nil
+}
+
+// EmptyBucketACLIfNull turns a bucket ACL OneFS did not return into an empty list, the value create and update
+// record: a refresh that recorded null instead made the next update end in "inconsistent result after apply"
+// (acl: was null, but now []).
+func EmptyBucketACLIfNull(acl types.List) types.List {
+	if !acl.IsNull() {
+		return acl
+	}
+	grantee := map[string]attr.Type{"id": types.StringType, "name": types.StringType, "type": types.StringType}
+	entry := types.ObjectType{AttrTypes: map[string]attr.Type{
+		"grantee":    types.ObjectType{AttrTypes: grantee},
+		"permission": types.StringType,
+	}}
+	empty, _ := types.ListValue(entry, []attr.Value{})
+	return empty
 }

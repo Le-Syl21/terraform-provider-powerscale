@@ -29,6 +29,8 @@ func TestCanonicalPersona(t *testing.T) {
 		"USER:nobody":        "user:nobody",
 		`GROUP:LAB\Isilon-U`: "group:isilon-u@lab",
 		"UID:20001":          "uid:20001",
+		`LAB\alice`:          "alice@lab",
+		"alice@LAB":          "alice@lab",
 	} {
 		if got := canonicalPersona(in); got != want {
 			t.Errorf("canonicalPersona(%q) = %q, want %q", in, got, want)

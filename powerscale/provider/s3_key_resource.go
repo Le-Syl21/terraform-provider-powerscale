@@ -201,6 +201,13 @@ func (r *S3KeyResource) Read(ctx context.Context, request resource.ReadRequest, 
 		return
 	}
 
+	// OneFS answers 200 with no key at all once the key is deleted: the key is gone, plan to create it again
+	if resp.Keys.GetAccessId() == "" {
+		tflog.Info(ctx, "no S3 key for this user on the cluster, removing it from the state")
+		response.State.RemoveResource(ctx)
+		return
+	}
+
 	// precheck to invalidate the refresh
 	errMsg := "[UNKNOWN KEY] Key Generated Outside of Terraform"
 	// A discrepancy between the old key timestamp and the secret key timestamp indicates that the key was created externally, not through Terraform.

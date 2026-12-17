@@ -27,9 +27,12 @@ import (
 	"terraform-provider-powerscale/powerscale/helper"
 	"terraform-provider-powerscale/powerscale/models"
 
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -130,11 +133,13 @@ func (r *S3BucketResource) Schema(ctx context.Context, req resource.SchemaReques
 				Description:         "Bucket ID.",
 				MarkdownDescription: "Bucket ID.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"name": schema.StringAttribute{
-				Description:         "Bucket name.",
-				MarkdownDescription: "Bucket name.",
+				Description:         "Bucket name. Changing it replaces the bucket (OneFS cannot rename a bucket).",
+				MarkdownDescription: "Bucket name. Changing it replaces the bucket (OneFS cannot rename a bucket).",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"object_acl_policy": schema.StringAttribute{
 				Description:         "Set behavior of modifying object acls.",
@@ -143,28 +148,44 @@ func (r *S3BucketResource) Schema(ctx context.Context, req resource.SchemaReques
 				Optional:            true,
 			},
 			"owner": schema.StringAttribute{
-				Description:         "Specifies the name of the owner.",
-				MarkdownDescription: "Specifies the name of the owner.",
+				Description:         "Specifies the name of the owner. Changing it replaces the bucket (OneFS cannot change the owner of a bucket).",
+				MarkdownDescription: "Specifies the name of the owner. Changing it replaces the bucket (OneFS cannot change the owner of a bucket).",
 				Computed:            true,
 				Optional:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIf(helper.ChangedIdentityPersona,
+						"Replaces the bucket when the owner changes.", "Replaces the bucket when the owner changes."),
+				},
 			},
 			"path": schema.StringAttribute{
-				Description:         "Path of bucket within /ifs.",
-				MarkdownDescription: "Path of bucket within /ifs.",
+				Description:         "Path of bucket within /ifs. Changing it replaces the bucket (the directory and its objects stay).",
+				MarkdownDescription: "Path of bucket within /ifs. Changing it replaces the bucket (the directory and its objects stay).",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"zid": schema.Int64Attribute{
 				Description:         "Zone ID.",
 				MarkdownDescription: "Zone ID.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"zone": schema.StringAttribute{
-				Description:         "Zone Name.",
-				MarkdownDescription: "Zone Name.",
+				Description:         "Zone Name. Changing it replaces the bucket.",
+				MarkdownDescription: "Zone Name. Changing it replaces the bucket.",
 				Optional:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.RequiresReplaceIf(helper.ChangedWhenBothSet,
+						"Replaces the bucket when the zone changes.", "Replaces the bucket when the zone changes."),
+				},
 			},
 		},
 	}
+	resp.Schema.Attributes = helper.KeepUnconfiguredSettings(resp.Schema.Attributes)
+	// left out of the configuration, the ACL is emptied on update (Dell's design): say so in the plan
+	acl := resp.Schema.Attributes["acl"].(schema.ListNestedAttribute)
+	acl.Default = listdefault.StaticValue(helper.EmptyBucketACLIfNull(types.ListNull(acl.NestedObject.Type())))
+	resp.Schema.Attributes["acl"] = acl
 }
 
 // Create allocates the resource.
@@ -231,21 +252,7 @@ func (r *S3BucketResource) Create(ctx context.Context, request resource.CreateRe
 		)
 		return
 	}
-	if bucketPlan.ACL.IsNull() {
-		granteeType := map[string]attr.Type{
-			"id":   types.StringType,
-			"name": types.StringType,
-			"type": types.StringType,
-		}
-		aclType := map[string]attr.Type{
-			"grantee": types.ObjectType{
-				AttrTypes: granteeType,
-			},
-			"permission": types.StringType,
-		}
-		var aclObjects []attr.Value
-		bucketPlan.ACL, _ = types.ListValue(types.ObjectType{AttrTypes: aclType}, aclObjects)
-	}
+	bucketPlan.ACL = helper.EmptyBucketACLIfNull(bucketPlan.ACL)
 	bucketPlan.Zone = zone
 	if !owner.IsNull() && !owner.IsUnknown() {
 		bucketPlan.Owner = owner
@@ -308,6 +315,7 @@ func (r *S3BucketResource) Read(ctx context.Context, request resource.ReadReques
 		)
 		return
 	}
+	bucketState.ACL = helper.EmptyBucketACLIfNull(bucketState.ACL)
 
 	diags = response.State.Set(ctx, bucketState)
 	response.Diagnostics.Append(diags...)
@@ -401,21 +409,7 @@ func (r *S3BucketResource) Update(ctx context.Context, request resource.UpdateRe
 		return
 	}
 
-	if bucketPlan.ACL.IsNull() {
-		granteeType := map[string]attr.Type{
-			"id":   types.StringType,
-			"name": types.StringType,
-			"type": types.StringType,
-		}
-		aclType := map[string]attr.Type{
-			"grantee": types.ObjectType{
-				AttrTypes: granteeType,
-			},
-			"permission": types.StringType,
-		}
-		var aclObjects []attr.Value
-		bucketPlan.ACL, _ = types.ListValue(types.ObjectType{AttrTypes: aclType}, aclObjects)
-	}
+	bucketPlan.ACL = helper.EmptyBucketACLIfNull(bucketPlan.ACL)
 	bucketPlan.Zone = zone
 	if !owner.IsNull() && !owner.IsUnknown() {
 		bucketPlan.Owner = owner
@@ -496,6 +490,7 @@ func (r S3BucketResource) ImportState(ctx context.Context, request resource.Impo
 		)
 		return
 	}
+	bucketState.ACL = helper.EmptyBucketACLIfNull(bucketState.ACL)
 	bucketState.Zone = types.StringNull()
 	if len(zoneName) > 0 {
 		bucketState.Zone = types.StringValue(zoneName)
