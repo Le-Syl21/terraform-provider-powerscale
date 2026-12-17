@@ -56,17 +56,18 @@ func (m useStateUnlessChanged) PlanModifyObject(ctx context.Context, req planmod
 }
 
 // UseStringStateUnlessChanged is UseStateUnlessChanged for a computed string (for example the
-// provider_name of a user, which follows its zone).
-func UseStringStateUnlessChanged(source path.Path) planmodifier.String {
-	return useStringStateUnlessChanged{source: source}
+// provider_name of a user, which follows its zone). With several sources, the state value is kept
+// only while all of them are unchanged.
+func UseStringStateUnlessChanged(sources ...path.Path) planmodifier.String {
+	return useStringStateUnlessChanged{sources: sources}
 }
 
 type useStringStateUnlessChanged struct {
-	source path.Path
+	sources []path.Path
 }
 
 func (m useStringStateUnlessChanged) Description(_ context.Context) string {
-	return fmt.Sprintf("Keeps the prior state value while %s is unchanged.", m.source)
+	return fmt.Sprintf("Keeps the prior state value while %v is unchanged.", m.sources)
 }
 
 func (m useStringStateUnlessChanged) MarkdownDescription(ctx context.Context) string {
@@ -77,9 +78,12 @@ func (m useStringStateUnlessChanged) PlanModifyString(ctx context.Context, req p
 	if req.StateValue.IsNull() || !req.PlanValue.IsUnknown() || req.ConfigValue.IsUnknown() {
 		return
 	}
-	if sourceUnchanged(ctx, req.Config, req.State, m.source) {
-		resp.PlanValue = req.StateValue
+	for _, source := range m.sources {
+		if !sourceUnchanged(ctx, req.Config, req.State, source) {
+			return
+		}
 	}
+	resp.PlanValue = req.StateValue
 }
 
 // RejectStringChange fails the plan when the attribute of an existing object changes. It is meant

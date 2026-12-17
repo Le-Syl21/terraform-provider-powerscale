@@ -21,10 +21,12 @@ import (
 	"context"
 	powerscale "dell/powerscale-go-client"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
@@ -516,6 +518,7 @@ func UpdateFileSystemResourceState(ctx context.Context, plan *models.FileSystemR
 	}
 	plan.ID = types.StringValue(GetDirectoryPath(plan.DirectoryPath.ValueString(), plan.Name.ValueString()))
 	plan.FullPath = types.StringValue("/" + plan.ID.ValueString())
+	syncAccessControl(plan, acl)
 	return
 }
 
@@ -804,4 +807,77 @@ func DeleteFileSystem(ctx context.Context, client *client.Client, dirPath string
 		return fmt.Errorf("error deleting filesystem - %s : %s", dirPath, message)
 	}
 	return nil
+}
+
+// apiErrorMessage returns OneFS's own message for an API error, even when it is wrapped.
+func apiErrorMessage(err error) string {
+	var apiErr *powerscale.GenericOpenAPIError
+	if errors.As(err, &apiErr) {
+		if message, parseErr := ParseBody(apiErr.Body()); parseErr == nil && message != "" {
+			return message
+		}
+	}
+	return err.Error()
+}
+
+// OwnerChangeError explains a refused owner or group change: OneFS only lets root give a directory
+// to another owner, whatever the RBAC privileges of the connected user.
+func OwnerChangeError(dirPath string, err error) string {
+	message := strings.TrimRight(apiErrorMessage(err), " .")
+	switch {
+	case strings.Contains(message, "not permitted"):
+		message += ". OneFS only lets root give a directory to another owner, or to a group the connected " +
+			"user is not a member of: connect the provider as root to manage owner and group, or keep them on the connected user"
+	case strings.Contains(message, "Access denied"):
+		message += ". The connected user may not change this directory (it belongs to another user): " +
+			"connect the provider as root to manage owner and group"
+	}
+	return fmt.Sprintf("Could not set the owner and group of %s: %s", dirPath, message)
+}
+
+var posixMode = regexp.MustCompile(`^[0-7]{3,4}$`)
+
+// syncAccessControl reads a POSIX access_control back from the directory mode, so that a mode changed
+// outside Terraform shows in the plan. Named rights (private, public_read...) are applied once on
+// create and are not compared.
+func syncAccessControl(model *models.FileSystemResource, acl *powerscale.NamespaceAcl) {
+	configured := model.AccessControl.ValueString()
+	actual, ok := acl.GetModeOk()
+	if model.AccessControl.IsNull() || model.AccessControl.IsUnknown() || !posixMode.MatchString(configured) || !ok {
+		return
+	}
+	if strings.TrimLeft(configured, "0") != strings.TrimLeft(*actual, "0") {
+		model.AccessControl = types.StringValue(*actual)
+	}
+}
+
+// FollowNamedOwnerAndGroup makes an owner or group given by name follow that user or group: when the
+// name now resolves to another identity than the directory's (for example the user's uid changed), the
+// model shows the directory's real owner, so that the plan gives the directory back to the named one.
+func FollowNamedOwnerAndGroup(ctx context.Context, client *client.Client, model *models.FileSystemResource, acl *powerscale.NamespaceAcl) {
+	zone := model.QueryZone.ValueString()
+	follow := func(name types.String, kind string, actual *powerscale.MemberObject) types.String {
+		if name.IsNull() || name.IsUnknown() || name.ValueString() == "" || actual == nil {
+			return name
+		}
+		// OneFS picks the identity it stores (an Active Directory group given by GID is stored by
+		// SID, a builtin group given by SID by GID): the name tells whether it is still the same one
+		if strings.EqualFold(actual.GetName(), name.ValueString()) {
+			return name
+		}
+		byName, err := ResolveOwnerGroupIdentity(ctx, client, "", name.ValueString(), zone, kind)
+		if err != nil || byName == "" || byName == actual.GetId() {
+			return name
+		}
+		if actual.GetName() != "" && actual.GetName() != name.ValueString() {
+			return types.StringValue(actual.GetName())
+		}
+		return types.StringValue(actual.GetId())
+	}
+	if owner, ok := acl.GetOwnerOk(); ok {
+		model.Owner.Name = follow(model.Owner.Name, "user", owner)
+	}
+	if group, ok := acl.GetGroupOk(); ok {
+		model.Group.Name = follow(model.Group.Name, "group", group)
+	}
 }

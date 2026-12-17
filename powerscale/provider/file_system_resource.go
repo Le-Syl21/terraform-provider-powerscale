@@ -28,11 +28,14 @@ import (
 	"terraform-provider-powerscale/powerscale/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -60,8 +63,8 @@ func (r *FileSystemResource) Metadata(ctx context.Context, req resource.Metadata
 func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array.",
-		Description:         "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array.",
+		MarkdownDescription: "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.",
+		Description:         "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.",
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -69,6 +72,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 				MarkdownDescription: "FileSystem identifier. Unique identifier for the FileSystem(Namespace directory)",
 				Computed:            true,
 				Optional:            true,
+				PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("name"), path.Root("directory_path"))},
 			},
 			"name": schema.StringAttribute{
 				Description:         "FileSystem directory name",
@@ -80,6 +84,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 				MarkdownDescription: "The full path of the FileSystem",
 				Computed:            true,
 				Optional:            true,
+				PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("name"), path.Root("directory_path"))},
 			},
 			"directory_path": schema.StringAttribute{
 				Description:         "FileSystem directory path.This specifies the path to the FileSystem(Namespace directory) which we are trying to manage. If no directory path is specified, [/ifs] would be taken by default.",
@@ -97,22 +102,26 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Description:         "File System Resource type",
 				MarkdownDescription: "File System Resource type",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"creation_time": schema.StringAttribute{
 				Description:         "File System Resource Creation time",
 				MarkdownDescription: "File System Resource Creation time",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"owner": schema.SingleNestedAttribute{
-				Description:         "The owner of the Filesystem.(Update Supported)",
-				MarkdownDescription: "The owner of the Filesystem.(Update Supported)",
+				Description:         "The owner of the Filesystem.(Update Supported) Only root can give a directory to another owner.",
+				MarkdownDescription: "The owner of the Filesystem.(Update Supported) Only root can give a directory to another owner.",
 				Required:            true,
 				Attributes: map[string]schema.Attribute{
 					"id": schema.StringAttribute{
 						Description:         "Owner identifier",
 						MarkdownDescription: "Owner identifier",
 						Optional:            true,
-						Computed:            true, Validators: []validator.String{
+						Computed:            true,
+						// no plan modifier: an owner given by name follows that user, whose id may change in the same apply
+						Validators: []validator.String{
 							stringvalidator.RegexMatches(
 								regexp.MustCompile(`^(UID|SID):`), "must start with 'UID:' or 'SID:'",
 							),
@@ -123,6 +132,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 						MarkdownDescription: "Owner name",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("owner").AtName("id"), path.Root("owner").AtName("name"))},
 						Validators: []validator.String{
 							stringvalidator.LengthAtLeast(1),
 							stringvalidator.AtLeastOneOf(path.MatchRelative().AtParent().AtName("id")),
@@ -133,6 +143,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 						MarkdownDescription: "Owner type",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("owner").AtName("id"), path.Root("owner").AtName("name"))},
 						Validators: []validator.String{
 							stringvalidator.OneOf("user"),
 							stringvalidator.LengthAtLeast(1),
@@ -141,8 +152,8 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 				},
 			},
 			"group": schema.SingleNestedAttribute{
-				Description:         "The group of the Filesystem.(Update Supported)",
-				MarkdownDescription: "The group of the Filesystem.(Update Supported)",
+				Description:         "The group of the Filesystem.(Update Supported) Only root can give a directory to another group the connected user is not a member of.",
+				MarkdownDescription: "The group of the Filesystem.(Update Supported) Only root can give a directory to another group the connected user is not a member of.",
 				Required:            true,
 				Attributes: map[string]schema.Attribute{
 					"id": schema.StringAttribute{
@@ -150,6 +161,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 						MarkdownDescription: "group identifier",
 						Optional:            true,
 						Computed:            true,
+						// no plan modifier: a group given by name follows that group, whose id may change in the same apply
 						Validators: []validator.String{
 							stringvalidator.RegexMatches(
 								regexp.MustCompile(`^(GID|SID):`), "must start with 'GID:' or 'SID:'",
@@ -161,6 +173,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 						MarkdownDescription: "group name",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("group").AtName("id"), path.Root("group").AtName("name"))},
 						Validators: []validator.String{
 							stringvalidator.LengthAtLeast(1),
 							stringvalidator.AtLeastOneOf(path.MatchRelative().AtParent().AtName("id")),
@@ -171,6 +184,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 						MarkdownDescription: "group type",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("group").AtName("id"), path.Root("group").AtName("name"))},
 						Validators: []validator.String{
 							stringvalidator.OneOf("group"),
 							stringvalidator.LengthAtLeast(1),
@@ -191,6 +205,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Description:         "If the directory has access rights set, then this field returns acl. Otherwise it returns mode.",
 				MarkdownDescription: "If the directory has access rights set, then this field returns acl. Otherwise it returns mode.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("access_control"))},
 			},
 			"recursive": schema.BoolAttribute{
 				Description:         "Creates intermediate folders recursively when set to true.",
@@ -210,6 +225,7 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Description:         "Acl mode",
 				MarkdownDescription: "Acl mode",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{helper.UseStringStateUnlessChanged(path.Root("access_control"))},
 			},
 		},
 	}
@@ -238,26 +254,32 @@ func (r *FileSystemResource) Configure(ctx context.Context, req resource.Configu
 func (r *FileSystemResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	tflog.Info(ctx, "Creating File System..")
 	var plan models.FileSystemResource
-
-	if resp.Diagnostics.HasError() {
-		return
-	}
-	// Read Terraform plan data into the model
 	resp.Diagnostics = append(resp.Diagnostics, req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	dirPath := helper.GetDirectoryPath(plan.DirectoryPath.ValueString(), plan.Name.ValueString())
 
-	createReq := r.client.PscaleOpenAPIClient.NamespaceApi.CreateDirectory(ctx, dirPath)
+	// Resolve the owner and group before creating anything: an unknown identity must not leave a
+	// directory behind.
+	if _, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Owner.ID.ValueString(),
+		plan.Owner.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Owner.Type.ValueString(), "user")); err != nil {
+		resp.Diagnostics.AddError("Error resolving owner identity for filesystem", helper.GetErrorString(err, ""))
+		return
+	}
+	if _, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Group.ID.ValueString(),
+		plan.Group.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Group.Type.ValueString(), "group")); err != nil {
+		resp.Diagnostics.AddError("Error resolving group identity for filesystem", helper.GetErrorString(err, ""))
+		return
+	}
 
+	createReq := r.client.PscaleOpenAPIClient.NamespaceApi.CreateDirectory(ctx, dirPath)
 	createReq = createReq.XIsiIfsTargetType("container")
 	createReq = createReq.Overwrite(plan.Overwrite.ValueBool())
 	createReq = createReq.Recursive(plan.Recursive.ValueBool())
 	if !plan.AccessControl.IsNull() && (plan.AccessControl.ValueString() != "") {
 		createReq = createReq.XIsiIfsAccessControl(plan.AccessControl.ValueString())
 	}
-
 	_, _, errCR := helper.ExecuteCreate(createReq)
 	if errCR != nil {
 		errStr := constants.CreateFileSystemErrorMsg + "with error: "
@@ -267,112 +289,81 @@ func (r *FileSystemResource) Create(ctx context.Context, req resource.CreateRequ
 	}
 
 	if err := helper.UpdateFileSystemOwnerAndGroup(ctx, r.client, dirPath, &plan, &models.FileSystemResource{}); err != nil {
-		resp.Diagnostics.AddWarning(fmt.Sprintf("Error setting the File system Resource - %s", dirPath), err.Error())
-	}
-
-	// Get File system metadata
-	meta, err := helper.GetDirectoryMetadata(ctx, r.client, dirPath)
-	if err != nil {
-		errStr := constants.CreateFileSystemErrorMsg + "with error: "
-		message := helper.GetErrorString(err, errStr)
-		resp.Diagnostics.AddError("Error getting the metadata for the filesystem", message)
-		// if err, revert create
-		if err = helper.DeleteFileSystem(ctx, r.client, dirPath); err != nil {
-			tflog.Error(ctx, fmt.Sprintf("Error deleting filesystem when reverting creation - %s", err.Error()))
-		}
+		resp.Diagnostics.AddError(fmt.Sprintf("Error setting the File system Resource - %s", dirPath), helper.OwnerChangeError(dirPath, err))
+		r.revertCreate(ctx, dirPath)
 		return
 	}
 
-	// Get Acl
-	acl, err := helper.GetDirectoryACL(ctx, r.client, dirPath, plan.QueryZone.ValueString())
-	if err != nil {
-		errStr := constants.CreateFileSystemErrorMsg + "with error: "
-		message := helper.GetErrorString(err, errStr)
-		resp.Diagnostics.AddError("Error getting the acl for the filesystem", message)
-		// if err, revert create
-		if err = helper.DeleteFileSystem(ctx, r.client, dirPath); err != nil {
-			tflog.Error(ctx, fmt.Sprintf("Error deleting filesystem when reverting creation - %s", err.Error()))
-		}
+	diags := r.readBack(ctx, dirPath, &plan)
+	resp.Diagnostics.Append(diags...)
+	if diags.HasError() {
+		r.revertCreate(ctx, dirPath)
 		return
-	}
-
-	// Update resource state
-	resolveUID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Owner.ID.ValueString(),
-		plan.Owner.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Owner.Type.ValueString(), "user"))
-	if err != nil {
-		resp.Diagnostics.AddError("Error resolving owner identity for filesystem", helper.GetErrorString(err, ""))
-		return
-	}
-	resolveGID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Group.ID.ValueString(),
-		plan.Group.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Group.Type.ValueString(), "group"))
-	if err != nil {
-		resp.Diagnostics.AddError("Error resolving group identity for filesystem", helper.GetErrorString(err, ""))
-		return
-	}
-	if diags := helper.UpdateFileSystemResourceState(ctx, &plan, acl, meta, resolveUID, resolveGID); diags.WarningsCount() > 0 {
-		resp.Diagnostics.Append(diags...)
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	tflog.Info(ctx, "Done with Create File System resource")
 }
 
-// Read reads data from the resource.
+// revertCreate removes a directory this apply has just created, when the apply cannot complete.
+func (r *FileSystemResource) revertCreate(ctx context.Context, dirPath string) {
+	if err := helper.DeleteFileSystem(ctx, r.client, dirPath); err != nil {
+		tflog.Error(ctx, fmt.Sprintf("Error deleting filesystem when reverting creation - %s", err.Error()))
+	}
+}
+
+// readBack refreshes the model from the directory's metadata and ACL.
+func (r *FileSystemResource) readBack(ctx context.Context, dirPath string, model *models.FileSystemResource) diag.Diagnostics {
+	var diags diag.Diagnostics
+	meta, err := helper.GetDirectoryMetadata(ctx, r.client, dirPath)
+	if err != nil {
+		diags.AddError("Error getting the metadata for the filesystem", helper.GetErrorString(err, constants.ReadFileSystemErrorMsg+"with error: "))
+		return diags
+	}
+	acl, err := helper.GetDirectoryACL(ctx, r.client, dirPath, model.QueryZone.ValueString())
+	if err != nil {
+		diags.AddError("Error getting the acl for the filesystem", helper.GetErrorString(err, constants.ReadFileSystemErrorMsg+"with error: "))
+		return diags
+	}
+	resolveUID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, model.Owner.ID.ValueString(),
+		model.Owner.Name.ValueString(), model.QueryZone.ValueString(), helper.DefaultIfEmpty(model.Owner.Type.ValueString(), "user"))
+	if err != nil {
+		diags.AddError("Error resolving owner identity for filesystem", helper.GetErrorString(err, ""))
+		return diags
+	}
+	resolveGID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, model.Group.ID.ValueString(),
+		model.Group.Name.ValueString(), model.QueryZone.ValueString(), helper.DefaultIfEmpty(model.Group.Type.ValueString(), "group"))
+	if err != nil {
+		diags.AddError("Error resolving group identity for filesystem", helper.GetErrorString(err, ""))
+		return diags
+	}
+	if d := helper.UpdateFileSystemResourceState(ctx, model, acl, meta, resolveUID, resolveGID); d.WarningsCount() > 0 {
+		diags.Append(d...)
+	}
+	helper.FollowNamedOwnerAndGroup(ctx, r.client, model, acl)
+	return diags
+}
+
 func (r *FileSystemResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
 	tflog.Info(ctx, "Read File System Resource..")
-	var plan models.FileSystemResource
-
-	// Read Terraform prior state plan into the model
-	resp.Diagnostics.Append(req.State.Get(ctx, &plan)...)
-
+	var state models.FileSystemResource
+	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	dirPath := helper.GetDirectoryPath(plan.DirectoryPath.ValueString(), plan.Name.ValueString())
-
-	// Get metadata
-	meta, err := helper.GetDirectoryMetadata(ctx, r.client, dirPath)
-
-	if err != nil {
-		if helper.IsNotFound(err) {
-			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
-			resp.State.RemoveResource(ctx)
-			return
-		}
-		errStr := constants.ReadFileSystemErrorMsg + "with error: "
-		message := helper.GetErrorString(err, errStr)
-		resp.Diagnostics.AddError("Error getting the metadata for the filesystem", message)
+	dirPath := helper.GetDirectoryPath(state.DirectoryPath.ValueString(), state.Name.ValueString())
+	if _, err := helper.GetDirectoryMetadata(ctx, r.client, dirPath); err != nil && helper.IsNotFound(err) {
+		tflog.Info(ctx, fmt.Sprintf("Directory /%s is gone, removing it from the state", dirPath))
+		resp.State.RemoveResource(ctx)
 		return
 	}
-
-	// GetAcl
-	acl, err := helper.GetDirectoryACL(ctx, r.client, dirPath, plan.QueryZone.ValueString())
-	if err != nil {
-		errStr := constants.ReadFileSystemErrorMsg + "with error: "
-		message := helper.GetErrorString(err, errStr)
-		resp.Diagnostics.AddError("Error getting the acl for the filesystem", message)
+	resp.Diagnostics.Append(r.readBack(ctx, dirPath, &state)...)
+	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	resolveUID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Owner.ID.ValueString(),
-		plan.Owner.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Owner.Type.ValueString(), "user"))
-	if err != nil {
-		resp.Diagnostics.AddError("Error resolving owner identity for filesystem", helper.GetErrorString(err, ""))
-		return
-	}
-	resolveGID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Group.ID.ValueString(),
-		plan.Group.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Group.Type.ValueString(), "group"))
-	if err != nil {
-		resp.Diagnostics.AddError("Error resolving group identity for filesystem", helper.GetErrorString(err, ""))
-		return
-	}
-	if diags := helper.UpdateFileSystemResourceState(ctx, &plan, acl, meta, resolveUID, resolveGID); diags.WarningsCount() > 0 {
-		resp.Diagnostics.Append(diags...)
-	}
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	tflog.Info(ctx, "Read File System Resource Complete.")
 }
 
-// Delete deletes the resource.
 func (r *FileSystemResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	tflog.Info(ctx, "Deleting File System Resource..")
 	var plan models.FileSystemResource
@@ -384,7 +375,7 @@ func (r *FileSystemResource) Delete(ctx context.Context, req resource.DeleteRequ
 		return
 	}
 	dirPath := helper.GetDirectoryPath(plan.DirectoryPath.ValueString(), plan.Name.ValueString())
-	if err := helper.DeleteFileSystem(ctx, r.client, dirPath); err != nil && !helper.IsNotFound(err) {
+	if err := helper.DeleteFileSystem(ctx, r.client, dirPath); err != nil {
 		resp.Diagnostics.AddError("Error Deleting filesystem", err.Error())
 		return
 	}
@@ -394,14 +385,11 @@ func (r *FileSystemResource) Delete(ctx context.Context, req resource.DeleteRequ
 // Update updates the resource state.
 func (r *FileSystemResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	tflog.Info(ctx, "Updating File System.")
-	// Read Terraform plan into the model
 	var plan models.FileSystemResource
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-
-	// Read Terraform state into the model
 	var state models.FileSystemResource
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
@@ -415,56 +403,24 @@ func (r *FileSystemResource) Update(ctx context.Context, req resource.UpdateRequ
 		return
 	}
 
+	var updateErrs diag.Diagnostics
 	if err := helper.UpdateFileSystemOwnerAndGroup(ctx, r.client, planDirName, &plan, &state); err != nil {
-		resp.Diagnostics.AddWarning(fmt.Sprintf("Error updating the File system Resource - %s", planDirName), err.Error())
+		updateErrs.AddError(fmt.Sprintf("Error updating the File system Resource - %s", planDirName), helper.OwnerChangeError(planDirName, err))
 	}
-
 	if err := helper.UpdateFileSystemAccessControl(ctx, r.client, planDirName, &plan, &state); err != nil {
-		resp.Diagnostics.AddError(fmt.Sprintf("Error updating the File system Resource - %s", planDirName), err.Error())
-		return
+		updateErrs.AddError(fmt.Sprintf("Error updating the File system Resource - %s", planDirName), err.Error())
 	}
 
-	// Get metadata
-	meta, err := helper.GetDirectoryMetadata(ctx, r.client, planDirName)
-	if err != nil {
-		errStr := constants.UpdateFileSystemErrorMsg + "with error: "
-		message := helper.GetErrorString(err, errStr)
-		resp.Diagnostics.AddWarning("Error getting the metadata for the filesystem", message)
-		return
+	// Record what the cluster now holds, also when part of the update failed: the next plan then
+	// shows what is left to change.
+	resp.Diagnostics.Append(r.readBack(ctx, planDirName, &plan)...)
+	if !resp.Diagnostics.HasError() {
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	}
-
-	// GetAcl
-	acl, err := helper.GetDirectoryACL(ctx, r.client, planDirName, plan.QueryZone.ValueString())
-	if err != nil {
-		errStr := constants.UpdateFileSystemErrorMsg + "with error: "
-		message := helper.GetErrorString(err, errStr)
-		resp.Diagnostics.AddError("Error getting the acl for the filesystem", message)
-		return
-	}
-
-	// copy to model
-	resolveUID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Owner.ID.ValueString(),
-		plan.Owner.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Owner.Type.ValueString(), "user"))
-	if err != nil {
-		resp.Diagnostics.AddError("Error resolving owner identity for filesystem", helper.GetErrorString(err, ""))
-		return
-	}
-	resolveGID, err := helper.ResolveOwnerGroupIdentity(ctx, r.client, plan.Group.ID.ValueString(),
-		plan.Group.Name.ValueString(), plan.QueryZone.ValueString(), helper.DefaultIfEmpty(plan.Group.Type.ValueString(), "group"))
-	if err != nil {
-		resp.Diagnostics.AddError("Error resolving group identity for filesystem", helper.GetErrorString(err, ""))
-		return
-	}
-	if diags := helper.UpdateFileSystemResourceState(ctx, &plan, acl, meta, resolveUID, resolveGID); diags.WarningsCount() > 0 {
-		resp.Diagnostics.Append(diags...)
-	}
-
-	// Save updated data into Terraform state
-	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+	resp.Diagnostics.Append(updateErrs...)
 	tflog.Info(ctx, "Updating File System complete.")
 }
 
-// ImportState imports the resource state.
 func (r *FileSystemResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	tflog.Info(ctx, "Importing File System resource")
 	var state models.FileSystemResource

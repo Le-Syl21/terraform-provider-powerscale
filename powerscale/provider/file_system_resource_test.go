@@ -361,6 +361,7 @@ func TestAccFileSystemResourceUpdateUserErr(t *testing.T) {
 		},
 	})
 }
+
 func TestAccFileSystemResourceUpdateFail(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
@@ -415,6 +416,9 @@ func TestAccFileSystemResourceGetMetaErr(t *testing.T) {
 					}
 					createMockerLocal = mockey.Mock(helper.ExecuteCreate).Return(nil, nil, nil).Build()
 					FunctionMocker = mockey.Mock(helper.GetDirectoryMetadata).Return(nil, fmt.Errorf("mock error")).Build()
+					// nothing is created: setting the owner would fail first (it is an error now)
+					ownerMocker := mockey.Mock(helper.UpdateFileSystemOwnerAndGroup).Return(nil).Build()
+					t.Cleanup(func() { ownerMocker.UnPatch() })
 				},
 				Config:      ProviderConfig + FileSystemResourceConfig,
 				ExpectError: regexp.MustCompile(`.*mock error*.`),

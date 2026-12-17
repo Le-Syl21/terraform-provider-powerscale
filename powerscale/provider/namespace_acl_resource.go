@@ -26,6 +26,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -67,8 +69,9 @@ func (r *NamespaceACLResource) Schema(ctx context.Context, req resource.SchemaRe
 		Attributes: map[string]schema.Attribute{
 			"namespace": schema.StringAttribute{
 				Required:            true,
-				Description:         "Indicate the namespace to set/get acl.",
-				MarkdownDescription: "Indicate the namespace to set/get acl.",
+				Description:         "Indicate the namespace to set/get acl. Pointing the resource at another directory replaces it: the ACL is set on the new directory, the old one keeps its ACL.",
+				MarkdownDescription: "Indicate the namespace to set/get acl. Pointing the resource at another directory replaces it: the ACL is set on the new directory, the old one keeps its ACL.",
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"nsaccess": schema.BoolAttribute{
 				Optional:            true,
@@ -143,10 +146,15 @@ func (r *NamespaceACLResource) Schema(ctx context.Context, req resource.SchemaRe
 				},
 			},
 			"acl_custom": schema.ListNestedAttribute{
-				Optional:            true,
-				Computed:            true,
-				Description:         "Customer's raw configuration of the JSON array of access rights.",
-				MarkdownDescription: "Customer's raw configuration of the JSON array of access rights.",
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.List{helper.KeepMatchingACL()},
+				// An empty list would be sent as an empty ACL (mode 0000, nobody has access). Going back to
+				// plain mode bits is not possible through the API while the cluster ACL policy merges chmod
+				// into the ACL (chmod = merge, the OneFS default).
+				Validators:          []validator.List{listvalidator.SizeAtLeast(1)},
+				Description:         "Customer's raw configuration of the JSON array of access rights. At least one entry: an empty ACL would leave nobody with access, and going back to plain mode bits is not possible through the API while the cluster ACL policy merges chmod into the ACL (the OneFS default). Entries changed outside Terraform are detected and restored.",
+				MarkdownDescription: "Customer's raw configuration of the JSON array of access rights. At least one entry: an empty ACL would leave nobody with access, and going back to plain mode bits is not possible through the API while the cluster ACL policy merges chmod into the ACL (the OneFS default). Entries changed outside Terraform are detected and restored.",
 				NestedObject: schema.NestedAttributeObject{
 					Attributes: map[string]schema.Attribute{
 						"accesstype": schema.StringAttribute{
@@ -443,6 +451,7 @@ func (r *NamespaceACLResource) Read(ctx context.Context, req resource.ReadReques
 
 	// Save the existing acl_custom from state
 	existingCustomACL := namespaceACLState.CustomACL
+	priorACL := namespaceACLState.ACL
 
 	err = helper.CopyFieldsToNonNestedModel(ctx, namespaceACLResponse, &namespaceACLState)
 	if err != nil {
@@ -458,6 +467,12 @@ func (r *NamespaceACLResource) Read(ctx context.Context, req resource.ReadReques
 	// Merge the existing acl_custom with the server response to keep user-specified
 	// values while filling in computed fields from the server. If there was no
 	// prior acl_custom in state (e.g. after migration), fall back to the server ACL.
+	if !priorACL.IsNull() && !priorACL.IsUnknown() && !helper.ACLEntriesMatch(priorACL, namespaceACLState.ACL) {
+		// The ACL changed outside Terraform since the last apply (both lists are in the form OneFS
+		// returns, so aliases such as "list" do not count as a change): record what the cluster holds
+		// in acl_custom, so that the plan restores the configured entries.
+		existingCustomACL = namespaceACLState.ACL
+	}
 	namespaceACLState.CustomACL, err = helper.MergeCustomACLWithServerACL(existingCustomACL, namespaceACLState.ACL)
 	if err != nil {
 		resp.Diagnostics.AddError(
