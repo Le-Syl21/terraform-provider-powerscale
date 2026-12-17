@@ -26,6 +26,7 @@ import (
 	"terraform-provider-powerscale/powerscale/models"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
@@ -256,4 +257,139 @@ func mergeTrustee(userTrustee, serverTrustee attr.Value) attr.Value {
 		return userTrustee
 	}
 	return mergedObj
+}
+
+// ACLEntriesMatch reports whether the declared ACEs describe the ACL the cluster holds: same number and
+// order of entries, same access type, the same rights and inheritance flags (in any order), and a
+// trustee that agrees on every field the declaration gives. Unset declared fields match anything.
+func ACLEntriesMatch(declared, actual types.List) bool {
+	if declared.IsNull() || declared.IsUnknown() || actual.IsNull() || actual.IsUnknown() {
+		return false
+	}
+	d, a := declared.Elements(), actual.Elements()
+	if len(d) != len(a) {
+		return false
+	}
+	for i := range d {
+		dObj, ok1 := d[i].(basetypes.ObjectValue)
+		aObj, ok2 := a[i].(basetypes.ObjectValue)
+		if !ok1 || !ok2 || !aceMatches(dObj.Attributes(), aObj.Attributes()) {
+			return false
+		}
+	}
+	return true
+}
+
+func aceMatches(declared, actual map[string]attr.Value) bool {
+	if !stringMatches(declared["accesstype"], actual["accesstype"]) {
+		return false
+	}
+	for _, field := range []string{"accessrights", "inherit_flags"} {
+		if !setMatches(declared[field], actual[field]) {
+			return false
+		}
+	}
+	dTrustee, ok1 := declared["trustee"].(basetypes.ObjectValue)
+	aTrustee, ok2 := actual["trustee"].(basetypes.ObjectValue)
+	if !ok1 || dTrustee.IsNull() || dTrustee.IsUnknown() {
+		return true
+	}
+	if !ok2 || aTrustee.IsNull() {
+		return false
+	}
+	for _, field := range []string{"id", "name", "type"} {
+		if !stringMatches(dTrustee.Attributes()[field], aTrustee.Attributes()[field]) {
+			return false
+		}
+	}
+	return true
+}
+
+func stringMatches(declared, actual attr.Value) bool {
+	d, ok := declared.(basetypes.StringValue)
+	if !ok || d.IsNull() || d.IsUnknown() {
+		return true
+	}
+	a, ok := actual.(basetypes.StringValue)
+	return ok && a.ValueString() == d.ValueString()
+}
+
+// setMatches compares two string lists as sets; an unset declared list matches anything, and an
+// empty list matches a null one.
+func setMatches(declared, actual attr.Value) bool {
+	d, ok := declared.(basetypes.ListValue)
+	if !ok || d.IsNull() || d.IsUnknown() {
+		return true
+	}
+	want := map[string]bool{}
+	for _, e := range d.Elements() {
+		if s, ok := e.(basetypes.StringValue); ok {
+			want[s.ValueString()] = true
+		}
+	}
+	got := map[string]bool{}
+	if a, ok := actual.(basetypes.ListValue); ok && !a.IsNull() && !a.IsUnknown() {
+		for _, e := range a.Elements() {
+			if s, ok := e.(basetypes.StringValue); ok {
+				got[s.ValueString()] = true
+			}
+		}
+	}
+	if len(want) != len(got) {
+		return false
+	}
+	for k := range want {
+		if !got[k] {
+			return false
+		}
+	}
+	return true
+}
+
+// fullyKnown reports whether a value holds no unknown part.
+func fullyKnown(v attr.Value) bool {
+	if v.IsUnknown() {
+		return false
+	}
+	switch t := v.(type) {
+	case basetypes.ListValue:
+		for _, e := range t.Elements() {
+			if !fullyKnown(e) {
+				return false
+			}
+		}
+	case basetypes.ObjectValue:
+		for _, e := range t.Attributes() {
+			if !fullyKnown(e) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// KeepMatchingACL is a plan modifier for acl_custom: when the configuration describes the ACL already
+// recorded (see ACLEntriesMatch), the recorded entries are kept instead of planning their computed
+// parts as unknown (for example after an import, which records the trustees' ids).
+func KeepMatchingACL() planmodifier.List {
+	return keepMatchingACL{}
+}
+
+type keepMatchingACL struct{}
+
+func (m keepMatchingACL) Description(_ context.Context) string {
+	return "Keeps the recorded ACL while the configuration describes it."
+}
+
+func (m keepMatchingACL) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m keepMatchingACL) PlanModifyList(_ context.Context, req planmodifier.ListRequest, resp *planmodifier.ListResponse) {
+	if req.StateValue.IsNull() || req.ConfigValue.IsNull() || !fullyKnown(req.ConfigValue) {
+		return
+	}
+	if ACLEntriesMatch(req.ConfigValue, req.StateValue) {
+		resp.PlanValue = req.StateValue
+	}
 }

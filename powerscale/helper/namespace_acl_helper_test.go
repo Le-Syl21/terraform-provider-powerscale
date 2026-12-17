@@ -339,3 +339,40 @@ func TestMergeCustomACLWithServerACL_AllFieldsSpecified(t *testing.T) {
 	trustee := attrs["trustee"].(basetypes.ObjectValue).Attributes()
 	assert.Equal(t, "myuser", trustee["name"].(basetypes.StringValue).ValueString())
 }
+
+func TestACLEntriesMatch(t *testing.T) {
+	server := buildACLList(
+		buildACLEntry("allow", "", []string{"dir_gen_all"}, []string{"object_inherit", "container_inherit"}, "UID:10", "admin", "user", nil),
+		buildACLEntry("allow", "", []string{"dir_gen_read", "dir_gen_execute"}, []string{}, "GID:0", "wheel", "group", nil),
+	)
+	cases := []struct {
+		name     string
+		declared types.List
+		want     bool
+	}{
+		{"same entries, trustee by name, flags in another order", buildACLList(
+			buildACLEntry("allow", "", []string{"dir_gen_all"}, []string{"container_inherit", "object_inherit"}, "", "admin", "user", map[string]bool{"id": true}),
+			buildACLEntry("allow", "", []string{"dir_gen_execute", "dir_gen_read"}, nil, "", "wheel", "group", map[string]bool{"id": true}),
+		), true},
+		{"an entry removed", buildACLList(
+			buildACLEntry("allow", "", []string{"dir_gen_all"}, []string{"object_inherit", "container_inherit"}, "UID:10", "admin", "user", nil),
+		), false},
+		{"other rights", buildACLList(
+			buildACLEntry("allow", "", []string{"dir_gen_read"}, []string{"object_inherit", "container_inherit"}, "UID:10", "admin", "user", nil),
+			buildACLEntry("allow", "", []string{"dir_gen_read", "dir_gen_execute"}, []string{}, "GID:0", "wheel", "group", nil),
+		), false},
+		{"other trustee", buildACLList(
+			buildACLEntry("allow", "", []string{"dir_gen_all"}, []string{"object_inherit", "container_inherit"}, "UID:0", "root", "user", nil),
+			buildACLEntry("allow", "", []string{"dir_gen_read", "dir_gen_execute"}, []string{}, "GID:0", "wheel", "group", nil),
+		), false},
+		{"deny instead of allow", buildACLList(
+			buildACLEntry("deny", "", []string{"dir_gen_all"}, []string{"object_inherit", "container_inherit"}, "UID:10", "admin", "user", nil),
+			buildACLEntry("allow", "", []string{"dir_gen_read", "dir_gen_execute"}, []string{}, "GID:0", "wheel", "group", nil),
+		), false},
+	}
+	for _, c := range cases {
+		if got := ACLEntriesMatch(c.declared, server); got != c.want {
+			t.Errorf("%s: ACLEntriesMatch = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
