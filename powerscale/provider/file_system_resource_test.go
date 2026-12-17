@@ -362,7 +362,8 @@ func TestAccFileSystemResourceUpdateUserErr(t *testing.T) {
 	})
 }
 
-func TestAccFileSystemResourceUpdateFail(t *testing.T) {
+// TestAccFileSystemResourceRename renames the directory: OneFS moves it in place.
+func TestAccFileSystemResourceRename(t *testing.T) {
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
@@ -386,10 +387,14 @@ func TestAccFileSystemResourceUpdateFail(t *testing.T) {
 				},
 				Config: ProviderConfig + FileSystemResourceUpdConfig,
 			},
-			//Update owner/group/accessControl, then Read testing
+			// Rename (with owner/group/accessControl changes), then Read testing
 			{
-				Config:      ProviderConfig + FileSystemUpdateResourceConfigErr,
-				ExpectError: regexp.MustCompile(`.*Renaming Directory is not supported*.`),
+				Config: ProviderConfig + FileSystemUpdateResourceConfigErr,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("powerscale_filesystem.file_system_test", "id", "ifs/tfaccDirTfUpdErr"),
+					resource.TestCheckResourceAttr("powerscale_filesystem.file_system_test", "owner.name", "Guest"),
+					resource.TestCheckResourceAttr("powerscale_filesystem.file_system_test", "mode", "0770"),
+				),
 			},
 		},
 	})

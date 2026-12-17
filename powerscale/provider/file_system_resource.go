@@ -63,8 +63,8 @@ func (r *FileSystemResource) Metadata(ctx context.Context, req resource.Metadata
 func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		// This description is used by the documentation generator and the language server.
-		MarkdownDescription: "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.",
-		Description:         "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.",
+		MarkdownDescription: "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Changing name or directory_path moves the directory in place, with its contents. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.",
+		Description:         "This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Changing name or directory_path moves the directory in place, with its contents. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.",
 
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -399,8 +399,11 @@ func (r *FileSystemResource) Update(ctx context.Context, req resource.UpdateRequ
 	planDirName := helper.GetDirectoryPath(plan.DirectoryPath.ValueString(), plan.Name.ValueString())
 	stateDirName := helper.GetDirectoryPath(state.DirectoryPath.ValueString(), state.Name.ValueString())
 	if planDirName != stateDirName {
-		resp.Diagnostics.AddError(constants.UpdateFileSystemErrorMsg, "Renaming Directory is not supported")
-		return
+		// OneFS moves the directory in place, contents included
+		if err := helper.MoveFileSystem(ctx, r.client, stateDirName, planDirName); err != nil {
+			resp.Diagnostics.AddError(constants.UpdateFileSystemErrorMsg, err.Error())
+			return
+		}
 	}
 
 	var updateErrs diag.Diagnostics
@@ -411,8 +414,8 @@ func (r *FileSystemResource) Update(ctx context.Context, req resource.UpdateRequ
 		updateErrs.AddError(fmt.Sprintf("Error updating the File system Resource - %s", planDirName), err.Error())
 	}
 
-	// Record what the cluster now holds, also when part of the update failed: the next plan then
-	// shows what is left to change.
+	// Record what the cluster now holds, also when part of the update failed (the directory may have
+	// moved): the next plan then shows what is left to change.
 	resp.Diagnostics.Append(r.readBack(ctx, planDirName, &plan)...)
 	if !resp.Diagnostics.HasError() {
 		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
