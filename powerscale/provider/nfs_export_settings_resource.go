@@ -30,6 +30,8 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -68,6 +70,7 @@ Note that, NFS Export Settings is the native functionality of PowerScale. When c
 				Computed:            true,
 				Description:         "Id of NFS Export settings. Readonly. ",
 				MarkdownDescription: "Id of NFS Export settings. Readonly. ",
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"symlinks": schema.BoolAttribute{
 				Computed:            true,
@@ -874,6 +877,7 @@ Note that, NFS Export Settings is the native functionality of PowerScale. When c
 			},
 		},
 	}
+	helper.KeepNfsMappingState(resp.Schema.Attributes)
 }
 
 // Configure configures the resource.

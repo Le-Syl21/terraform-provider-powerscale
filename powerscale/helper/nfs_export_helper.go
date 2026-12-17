@@ -219,6 +219,10 @@ func ResolvePersonaDiff(ctx context.Context, plan models.NfsExportResource, stat
 	state.MapFailure = assignKnownObjectToUnknown(ctx, plan.MapFailure, state.MapFailure)
 	state.MapNonRoot = assignKnownObjectToUnknown(ctx, plan.MapNonRoot, state.MapNonRoot)
 	state.MapRoot = assignKnownObjectToUnknown(ctx, plan.MapRoot, state.MapRoot)
+	state.MapAll = keepConfiguredPersonaIDs(plan.MapAll, state.MapAll)
+	state.MapFailure = keepConfiguredPersonaIDs(plan.MapFailure, state.MapFailure)
+	state.MapNonRoot = keepConfiguredPersonaIDs(plan.MapNonRoot, state.MapNonRoot)
+	state.MapRoot = keepConfiguredPersonaIDs(plan.MapRoot, state.MapRoot)
 }
 
 func assignKnownObjectToUnknown(ctx context.Context, source types.Object, target types.Object) types.Object {

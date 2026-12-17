@@ -88,13 +88,18 @@ func TestAccNfsAliasResourceModifyErr(t *testing.T) {
 				Config: ProviderConfig + NfsAliasResourceConfig,
 				Check:  resource.ComposeAggregateTestCheckFunc(),
 			},
+			// a zone or path change replaces the alias: the new one cannot be created here
 			{
 				Config:      ProviderConfig + NfsAliasResourceConfigUpdateErr,
-				ExpectError: regexp.MustCompile(`.*Error updating nfs alias*.`),
+				ExpectError: regexp.MustCompile(`.*Error creating nfs alias*.`),
 			},
 			{
 				Config:      ProviderConfig + NfsAliasResourceConfigUpdatePathErr,
-				ExpectError: regexp.MustCompile(`.*Error updating nfs alias*.`),
+				ExpectError: regexp.MustCompile(`.*Error creating nfs alias*.`),
+			},
+			// the failed replacements removed the alias: bring it back before the update error test
+			{
+				Config: ProviderConfig + NfsAliasResourceConfig,
 			},
 			{
 				PreConfig: func() {

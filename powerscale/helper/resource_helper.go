@@ -141,7 +141,7 @@ func CopyFieldsToNonNestedModel(ctx context.Context, source, destination interfa
 				destinationFieldValue = types.Int64Value(sourceField.Int())
 			case reflect.Float32, reflect.Float64:
 				//destinationFieldValue = types.Float64Value(sourceField.Float())
-				destinationFieldValue = types.NumberValue(big.NewFloat(sourceField.Float()))
+				destinationFieldValue = FloatNumber(sourceField)
 			case reflect.Bool:
 				destinationFieldValue = types.BoolValue(sourceField.Bool())
 			case reflect.Array, reflect.Slice:
@@ -872,4 +872,19 @@ func IsListValueEquals(a types.List, b types.List) bool {
 		}
 	}
 	return true
+}
+
+// FloatNumber converts a float field of an API answer into a Terraform number. A float32 (such as the NFS
+// time_delta) goes through its shortest decimal form, read as Terraform reads numbers: big.NewFloat of the
+// widened float64 gave 9.999999717180685e-10 for 1e-9, a value no configuration can write, so a configuration
+// (an imported one, for instance) always differed from the state.
+func FloatNumber(v reflect.Value) types.Number {
+	if v.Kind() != reflect.Float32 {
+		return types.NumberValue(big.NewFloat(v.Float()))
+	}
+	n, _, err := big.ParseFloat(strconv.FormatFloat(v.Float(), 'g', -1, 32), 10, 512, big.ToNearestEven)
+	if err != nil {
+		return types.NumberValue(big.NewFloat(v.Float()))
+	}
+	return types.NumberValue(n)
 }

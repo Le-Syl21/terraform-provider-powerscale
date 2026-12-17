@@ -67,6 +67,17 @@ func (v CaseInsensitiveStringValue) StringSemanticEquals(ctx context.Context, ne
 	return results, diags
 }
 
+// Equal reports whether two values are the same, case included. The embedded basetypes.StringValue's Equal
+// returns false for any other type, this one included: the framework then took every read for a change and
+// rewrote the value, which turned a resource removed from the state into an object of null attributes.
+func (v CaseInsensitiveStringValue) Equal(o attr.Value) bool {
+	other, ok := o.(CaseInsensitiveStringValue)
+	if !ok {
+		return false
+	}
+	return v.StringValue.Equal(other.StringValue)
+}
+
 // Type returns the type of the CaseInsensitiveStringValue.
 //
 // ctx is the context.Context.
