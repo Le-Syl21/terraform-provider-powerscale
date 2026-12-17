@@ -27,6 +27,8 @@ import (
 
 // DeleteSmbShare delete smb share.
 func DeleteSmbShare(ctx context.Context, client *client.Client, shareID string, zone *string) error {
+	smbShare.Lock()
+	defer smbShare.Unlock()
 	param := client.PscaleOpenAPIClient.ProtocolsApi.DeleteProtocolsv7SmbShare(ctx, shareID)
 	if zone != nil {
 		param = param.Zone(*zone)
@@ -35,8 +37,8 @@ func DeleteSmbShare(ctx context.Context, client *client.Client, shareID string, 
 	return err
 }
 
-// Since concurrent calls to CREATE or UPDATE might lead to 409 conflict error
-// we need to lock the mutex here
+// OneFS refuses concurrent changes to the share configuration (409 conflict, or 500 "Conflict updating
+// share(s): Device busy"): share create, update and delete, and the share settings update, take this lock.
 var smbShare sync.Mutex
 
 // CreateSmbShare create smb share.

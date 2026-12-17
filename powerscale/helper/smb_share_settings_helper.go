@@ -42,6 +42,8 @@ func GetSmbShareSettings(ctx context.Context, client *client.Client, scope strin
 
 // UpdateSmbShareSettings update smb share settings.
 func UpdateSmbShareSettings(ctx context.Context, client *client.Client, v7SmbSettingsShare powerscale.V7SmbSettingsShareSettings, zone string) error {
+	smbShare.Lock()
+	defer smbShare.Unlock()
 	updateParam := client.PscaleOpenAPIClient.ProtocolsApi.UpdateProtocolsv7SmbSettingsShare(ctx).V7SmbSettingsShare(v7SmbSettingsShare)
 
 	if zone != "" {
