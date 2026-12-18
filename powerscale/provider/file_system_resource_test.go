@@ -18,9 +18,13 @@ limitations under the License.
 package provider
 
 import (
+	"context"
 	powerscale "dell/powerscale-go-client"
 	"fmt"
 	"regexp"
+	"strconv"
+	"strings"
+	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/helper"
 	"testing"
 
@@ -790,3 +794,122 @@ resource "powerscale_filesystem" "file_system_test" {
 	}
   }
 `
+
+// TestAccFileSystemResourceSnapRevertDomain marks a new directory as a SnapRevert domain, reverts a snapshot of it
+// (the restore finds the domain in place and does not own it), then removes the domain. It needs the SyncIQ service on.
+func TestAccFileSystemResourceSnapRevertDomain(t *testing.T) {
+	restore := "powerscale_snapshot_restore.revert"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: ProviderConfig + fileSystemSnapRevertConfig("true", true),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("powerscale_filesystem.domain", "snaprevert_domain", "true"),
+					resource.TestCheckResourceAttr(restore, "snaprevert_params.domain_root", "/ifs/tfacc_snaprevert_domain"),
+					resource.TestCheckResourceAttr(restore, "snaprevert_params.domain_created", "false"),
+				),
+			},
+			{
+				Config: ProviderConfig + fileSystemSnapRevertConfig("false", false),
+				Check:  resource.TestCheckResourceAttr("powerscale_filesystem.domain", "snaprevert_domain", "false"),
+			},
+			{
+				ResourceName:            "powerscale_filesystem.domain",
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"snaprevert_domain", "recursive", "overwrite", "access_control", "query_zone"},
+			},
+		},
+		CheckDestroy: func(_ *terraform.State) error {
+			return deletePreRevertSnapshots("tfacc_snaprevert_domain")
+		},
+	})
+}
+
+// deletePreRevertSnapshots deletes the snapshots OneFS takes before reverting snapshot name
+// (<name>.pre_revert.<epoch>): they never expire unless pre_revert_expires is set.
+func deletePreRevertSnapshots(name string) error {
+	ctx := context.Background()
+	c, err := client.NewClient(powerscaleEndpoint, powerscaleInsecure, powerscaleUsername, powerscalePassword, client.SessionAuthType, 2000)
+	if err != nil {
+		return err
+	}
+	list, _, err := c.PscaleOpenAPIClient.SnapshotApi.ListSnapshotv1SnapshotSnapshots(ctx).Limit(1000).Execute()
+	if err != nil {
+		return err
+	}
+	for _, snapshot := range list.Snapshots {
+		if strings.HasPrefix(snapshot.Name, name+".pre_revert.") {
+			if _, err := c.PscaleOpenAPIClient.SnapshotApi.DeleteSnapshotv1SnapshotSnapshot(ctx, strconv.Itoa(int(snapshot.Id))).Execute(); err != nil {
+				return fmt.Errorf("deleting snapshot %s: %w", snapshot.Name, err)
+			}
+		}
+	}
+	return nil
+}
+
+// checkPreRevertExpiry checks that the snapshot recorded in pre_revert_snapshot expires retention seconds after
+// it was taken (0: it never expires).
+func checkPreRevertExpiry(resourceName string, retention int32) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		rs, ok := s.RootModule().Resources[resourceName]
+		if !ok {
+			return fmt.Errorf("%s not found in state", resourceName)
+		}
+		name := rs.Primary.Attributes["snaprevert_params.pre_revert_snapshot"]
+		if name == "" {
+			return fmt.Errorf("%s has no pre_revert_snapshot", resourceName)
+		}
+		c, err := client.NewClient(powerscaleEndpoint, powerscaleInsecure, powerscaleUsername, powerscalePassword, client.SessionAuthType, 2000)
+		if err != nil {
+			return err
+		}
+		got, _, err := c.PscaleOpenAPIClient.SnapshotApi.GetSnapshotv1SnapshotSnapshot(context.Background(), name).Execute()
+		if err != nil {
+			return fmt.Errorf("reading snapshot %s: %w", name, err)
+		}
+		if len(got.Snapshots) != 1 {
+			return fmt.Errorf("snapshot %s not found", name)
+		}
+		snapshot := got.Snapshots[0]
+		want := int32(0)
+		if retention > 0 {
+			want = snapshot.Created + retention
+		}
+		if snapshot.Expires != want {
+			return fmt.Errorf("snapshot %s expires at %d, want %d", name, snapshot.Expires, want)
+		}
+		return nil
+	}
+}
+
+func fileSystemSnapRevertConfig(domain string, restore bool) string {
+	// DomainMark needs the SyncIQ service on
+	config := syncIQPre + `
+resource "powerscale_filesystem" "domain" {
+  depends_on        = [powerscale_synciq_global_settings.test]
+  directory_path    = "/ifs"
+  name              = "tfacc_snaprevert_domain"
+  owner             = { name = "admin" }
+  group             = { name = "admin" }
+  snaprevert_domain = ` + domain + `
+}
+
+resource "powerscale_snapshot" "domain" {
+  path = powerscale_filesystem.domain.full_path
+  name = "tfacc_snaprevert_domain"
+}
+`
+	if restore {
+		config += `
+resource "powerscale_snapshot_restore" "revert" {
+  snaprevert_params = {
+    snapshot_id = powerscale_snapshot.domain.id
+  }
+}
+`
+	}
+	return config
+}

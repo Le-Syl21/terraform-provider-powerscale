@@ -26,9 +26,11 @@ import (
 
 	"github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
 func TestAccSnapshotRestoreResource(t *testing.T) {
+	var revertJobID string
 	resource.Test(t, resource.TestCase{
 		PreCheck: func() {
 			testAccPreCheck(t)
@@ -39,6 +41,24 @@ func TestAccSnapshotRestoreResource(t *testing.T) {
 				Config: ProviderConfig + snapRevertResourceConfig,
 				Check: resource.ComposeTestCheckFunc(
 					resource.TestCheckResourceAttrPair("powerscale_snapshot_restore.snap_restore", "snaprevert_params.snapshot_id", "powerscale_snapshot.snap", "id"),
+					resource.TestCheckNoResourceAttr("powerscale_snapshot_restore.snap_restore", "snaprevert_params.pre_revert_expires"),
+					resource.TestMatchResourceAttr("powerscale_snapshot_restore.snap_restore", "snaprevert_params.pre_revert_snapshot", regexp.MustCompile(`^snap_restore_snap\.pre_revert\.\d+$`)),
+					checkPreRevertExpiry("powerscale_snapshot_restore.snap_restore", 0),
+					captureJobID(&revertJobID),
+				),
+			},
+			{
+				// only the retention changes: the expiry moves, the revert does not run again
+				Config: ProviderConfig + snapRevertResourceConfigRetention,
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr("powerscale_snapshot_restore.snap_restore", "snaprevert_params.pre_revert_expires", "1 Week"),
+					checkPreRevertExpiry("powerscale_snapshot_restore.snap_restore", 86400*7),
+					func(s *terraform.State) error {
+						if got := s.RootModule().Resources["powerscale_snapshot_restore.snap_restore"].Primary.Attributes["snaprevert_params.job_id"]; got != revertJobID {
+							return fmt.Errorf("revert ran again: job_id %s, was %s", got, revertJobID)
+						}
+						return nil
+					},
 				),
 			},
 			{
@@ -82,6 +102,12 @@ func TestAccSnapshotRestoreResource(t *testing.T) {
 				ExpectError: regexp.MustCompile(`.*mock error*.`),
 			},
 		},
+		CheckDestroy: func(_ *terraform.State) error {
+			if err := deletePreRevertSnapshots("snap_restore_snap"); err != nil {
+				return err
+			}
+			return deletePreRevertSnapshots("snap_restore_snap1")
+		},
 	})
 }
 
@@ -112,6 +138,23 @@ resource "powerscale_snapshot_restore" "snap_restore" {
   	}
 }
 `
+
+var snapRevertResourceConfigRetention = syncIQPre + FileSystemResourceConfig + snapshotPre + `
+resource "powerscale_snapshot_restore" "snap_restore" {
+	snaprevert_params = {
+    	snapshot_id        = powerscale_snapshot.snap.id
+    	pre_revert_expires = "1 Week"
+  	}
+}
+`
+
+// captureJobID records the job_id of the revert.
+func captureJobID(id *string) resource.TestCheckFunc {
+	return func(s *terraform.State) error {
+		*id = s.RootModule().Resources["powerscale_snapshot_restore.snap_restore"].Primary.Attributes["snaprevert_params.job_id"]
+		return nil
+	}
+}
 
 var snapRevertResourceConfigUpdate = FileSystemResourceConfig + snapshotPre + snapshotPre1 + `
 resource "powerscale_snapshot_restore" "snap_restore" {

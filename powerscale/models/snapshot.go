@@ -37,6 +37,7 @@ type SnapshotFilterType struct {
 	Limit    types.Int32  `tfsdk:"limit"`
 	Type     types.String `tfsdk:"type"`
 	Dir      types.String `tfsdk:"dir"`
+	Zone     types.String `tfsdk:"zone"`
 }
 
 // SnapshotDetailModel details of the individual snapshot.
@@ -73,4 +74,6 @@ type SnapshotDetailModel struct {
 	TargetID types.Int64 `tfsdk:"target_id"`
 	// The name of the snapshot pointed to if this is an alias.
 	TargetName types.String `tfsdk:"target_name"`
+	// Access zone of the snapshot (OneFS 9.16 zone-aware snapshots)
+	Zone types.String `tfsdk:"zone"`
 }

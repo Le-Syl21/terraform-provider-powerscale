@@ -30,6 +30,9 @@ import (
 
 // GetAllSnapshots returns the full list of snapshots.
 func GetAllSnapshots(ctx context.Context, client *client.Client, state *models.SnapshotDataSourceModel) ([]powerscale.V1SnapshotSnapshotExtended, error) {
+	if state.SnapshotFilter != nil && snapshotZoneAPI(client, state.SnapshotFilter.Zone.ValueString()) {
+		return listSnapshotsInZone(ctx, client, state.SnapshotFilter)
+	}
 	snapshotParams := client.PscaleOpenAPIClient.SnapshotApi.ListSnapshotv1SnapshotSnapshots(ctx)
 
 	if state.SnapshotFilter != nil {
@@ -72,7 +75,10 @@ func GetAllSnapshots(ctx context.Context, client *client.Client, state *models.S
 }
 
 // GetSpecificSnapshot returns a specific snapshot based on the id.
-func GetSpecificSnapshot(ctx context.Context, client *client.Client, id string) (powerscale.Createv1SnapshotSnapshotResponse, error) {
+func GetSpecificSnapshot(ctx context.Context, client *client.Client, id string, zone string) (powerscale.Createv1SnapshotSnapshotResponse, error) {
+	if snapshotZoneAPI(client, zone) {
+		return getSnapshotInZone(ctx, client, id, zone)
+	}
 	snap := powerscale.Createv1SnapshotSnapshotResponse{}
 	result, _, err := client.PscaleOpenAPIClient.SnapshotApi.GetSnapshotv1SnapshotSnapshot(ctx, id).Execute()
 	if result != nil && len(result.Snapshots) > 0 {
@@ -82,7 +88,10 @@ func GetSpecificSnapshot(ctx context.Context, client *client.Client, id string) 
 }
 
 // ModifySnapshot returns the full list of snapshots.
-func ModifySnapshot(ctx context.Context, client *client.Client, id string, edit powerscale.V1SnapshotSnapshotExtendedExtended) error {
+func ModifySnapshot(ctx context.Context, client *client.Client, id string, edit powerscale.V1SnapshotSnapshotExtendedExtended, zone string) error {
+	if snapshotZoneAPI(client, zone) {
+		return modifySnapshotInZone(ctx, client, id, edit, zone)
+	}
 	updateParam := client.PscaleOpenAPIClient.SnapshotApi.UpdateSnapshotv1SnapshotSnapshot(ctx, id)
 	updateParam = updateParam.V1SnapshotSnapshot(edit)
 	_, err := updateParam.Execute()
@@ -91,9 +100,18 @@ func ModifySnapshot(ctx context.Context, client *client.Client, id string, edit 
 
 // CreateSnapshot returns the full list of snapshots.
 func CreateSnapshot(ctx context.Context, client *client.Client, plan *models.SnapshotDetailModel) (*powerscale.Createv1SnapshotSnapshotResponse, error) {
-	expire, err := CalclulateExpire(plan.SetExpires.ValueString())
+	// set_expires left out: the snapshot never expires (OneFS default)
+	setExpires := plan.SetExpires.ValueString()
+	if setExpires == "" {
+		setExpires = "Never"
+	}
+	expire, err := CalclulateExpire(setExpires)
 	if err != nil {
 		return nil, err
+	}
+	// an explicit expiry time wins over set_expires
+	if !plan.Expires.IsNull() && !plan.Expires.IsUnknown() {
+		expire = int32(plan.Expires.ValueInt64()) // #nosec G115 --- validated in the schema
 	}
 	nameDefault := time.Now().String()
 	// Path should always be set
@@ -110,6 +128,9 @@ func CreateSnapshot(ctx context.Context, client *client.Client, plan *models.Sna
 	// Only set if not dont expire
 	if plan.Name.ValueString() != "" {
 		createBody.Name = plan.Name.ValueStringPointer()
+	}
+	if snapshotZoneAPI(client, plan.Zone.ValueString()) {
+		return createSnapshotInZone(ctx, client, createBody, plan.Zone.ValueString())
 	}
 	createParam := client.PscaleOpenAPIClient.SnapshotApi.CreateSnapshotv1SnapshotSnapshot(ctx)
 	createParam = createParam.V1SnapshotSnapshot(createBody)

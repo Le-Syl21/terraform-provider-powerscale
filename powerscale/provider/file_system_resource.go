@@ -221,6 +221,19 @@ func (r *FileSystemResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Optional:            true,
 				Default:             booldefault.StaticBool(false),
 			},
+			"snaprevert_domain": schema.BoolAttribute{
+				Description: "Makes the directory the root of a SnapRevert domain, which powerscale_snapshot_restore needs to revert a snapshot of it. " +
+					"OneFS recommends marking the directory while it is empty, at its creation: the DomainMark job then has nothing to walk. " +
+					"It needs the SyncIQ service on. Setting it to false removes the domain; left out, the domain is not managed. " +
+					"OneFS has no API to read SnapRevert domains back, so a change made outside Terraform is not detected " +
+					"(on the cluster, isi_classic domain list --wide shows them). The domain follows the directory when it moves and goes away with it.",
+				MarkdownDescription: "Makes the directory the root of a SnapRevert domain, which `powerscale_snapshot_restore` needs to revert a snapshot of it. " +
+					"OneFS recommends marking the directory while it is empty, at its creation: the DomainMark job then has nothing to walk. " +
+					"It needs the SyncIQ service on. Setting it to `false` removes the domain; left out, the domain is not managed. " +
+					"OneFS has no API to read SnapRevert domains back, so a change made outside Terraform is not detected " +
+					"(on the cluster, `isi_classic domain list --wide` shows them). The domain follows the directory when it moves and goes away with it.",
+				Optional: true,
+			},
 			"mode": schema.StringAttribute{
 				Description:         "Acl mode",
 				MarkdownDescription: "Acl mode",
@@ -292,6 +305,15 @@ func (r *FileSystemResource) Create(ctx context.Context, req resource.CreateRequ
 		resp.Diagnostics.AddError(fmt.Sprintf("Error setting the File system Resource - %s", dirPath), helper.OwnerChangeError(dirPath, err))
 		r.revertCreate(ctx, dirPath)
 		return
+	}
+
+	// mark the directory while it is still empty, as OneFS recommends
+	if plan.SnapRevertDomain.ValueBool() {
+		if _, err := helper.MarkSnapRevertDomain(ctx, r.client, "/"+dirPath, nil); err != nil {
+			resp.Diagnostics.AddError(fmt.Sprintf("Error creating the SnapRevert domain on /%s", dirPath), err.Error())
+			r.revertCreate(ctx, dirPath)
+			return
+		}
 	}
 
 	diags := r.readBack(ctx, dirPath, &plan)
@@ -412,6 +434,18 @@ func (r *FileSystemResource) Update(ctx context.Context, req resource.UpdateRequ
 	}
 	if err := helper.UpdateFileSystemAccessControl(ctx, r.client, planDirName, &plan, &state); err != nil {
 		updateErrs.AddError(fmt.Sprintf("Error updating the File system Resource - %s", planDirName), err.Error())
+	}
+	switch {
+	case plan.SnapRevertDomain.ValueBool() && !state.SnapRevertDomain.ValueBool():
+		if _, err := helper.MarkSnapRevertDomain(ctx, r.client, "/"+planDirName, nil); err != nil {
+			updateErrs.AddError(fmt.Sprintf("Error creating the SnapRevert domain on /%s", planDirName), err.Error())
+			plan.SnapRevertDomain = state.SnapRevertDomain
+		}
+	case !plan.SnapRevertDomain.IsNull() && !plan.SnapRevertDomain.ValueBool() && state.SnapRevertDomain.ValueBool():
+		if err := helper.DeleteSnapRevertDomain(ctx, r.client, "/"+planDirName); err != nil {
+			updateErrs.AddError(fmt.Sprintf("Error removing the SnapRevert domain on /%s", planDirName), err.Error())
+			plan.SnapRevertDomain = state.SnapRevertDomain
+		}
 	}
 
 	// Record what the cluster now holds, also when part of the update failed (the directory may have
