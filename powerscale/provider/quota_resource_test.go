@@ -28,6 +28,7 @@ import (
 
 	"github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 func TestAccQuotaResource(t *testing.T) {
@@ -97,26 +98,36 @@ func TestAccQuotaResourceUpdateError(t *testing.T) {
 			{
 				Config: ProviderConfig + QuotaResourceConfig,
 			},
-			// Update
+			// OneFS cannot change the zone, persona, path, type or snapshot accounting of a quota: replaced
 			{
-				Config:      ProviderConfig + QuotaResourceConfigNewZone,
-				ExpectError: regexp.MustCompile(".Zone"),
+				Config:             ProviderConfig + QuotaResourceConfigNewZone,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   quotaReplaced,
 			},
 			{
-				Config:      ProviderConfig + QuotaResourceConfigNewPersona,
-				ExpectError: regexp.MustCompile(".Persona"),
+				Config:             ProviderConfig + QuotaResourceConfigNewPersona,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   quotaReplaced,
 			},
 			{
-				Config:      ProviderConfig + QuotaResourceConfigNewPath,
-				ExpectError: regexp.MustCompile(".Path"),
+				Config:             ProviderConfig + QuotaResourceConfigNewPath,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   quotaReplaced,
 			},
 			{
-				Config:      ProviderConfig + QuotaResourceConfigNewType,
-				ExpectError: regexp.MustCompile(".Type"),
+				Config:             ProviderConfig + QuotaResourceConfigNewType,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   quotaReplaced,
 			},
 			{
-				Config:      ProviderConfig + QuotaResourceConfigDoesIncludeSnapshots,
-				ExpectError: regexp.MustCompile(".IncludeSnapshots"),
+				Config:             ProviderConfig + QuotaResourceConfigDoesIncludeSnapshots,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks:   quotaReplaced,
 			},
 			{
 				Config: ProviderConfig + QuotaResourceConfigUpdated,
@@ -231,6 +242,12 @@ resource "powerscale_quota" "quota_test" {
 	thresholds_on = "applogicalsize"
 }
 `
+
+var quotaReplaced = resource.ConfigPlanChecks{
+	PostApplyPostRefresh: []plancheck.PlanCheck{
+		plancheck.ExpectResourceAction("powerscale_quota.quota_test", plancheck.ResourceActionReplace),
+	},
+}
 
 var QuotaResourceConfigNewZone = FileSystemResourceConfigCommon7 + `
 resource "powerscale_quota" "quota_test" {

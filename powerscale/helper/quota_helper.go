@@ -156,7 +156,8 @@ func ValidateQuotaUpdate(plan models.QuotaResource, state models.QuotaResource) 
 	return nil
 }
 
-// IsQuotaParamInvalid Verify if persona and zone params are valid for different quota type.
+// IsQuotaParamInvalid Verify if the persona param is valid for the quota type. A zone is valid for every type: the
+// quota path must lie within it.
 func IsQuotaParamInvalid(plan models.QuotaResource) error {
 	quotaType := plan.Type.ValueString()
 	switch quotaType {
@@ -167,9 +168,6 @@ func IsQuotaParamInvalid(plan models.QuotaResource) error {
 	case "directory":
 		if !plan.Persona.IsNull() {
 			return fmt.Errorf("\"persona\" is not needed for %s type", quotaType)
-		}
-		if !plan.Zone.IsNull() {
-			return fmt.Errorf("\"zone\" is not needed for %s type", quotaType)
 		}
 	case "default-directory", "default-user", "default-group":
 		return nil
