@@ -26,6 +26,9 @@ export GONOSUMCHECK := $(GONOSUMCHECK) golang.org/toolchain
 export GONOSUMDB := $(GONOSUMDB) golang.org/toolchain
 MODIFIEDFILE1="model_v1_filepool_policy_file_matching_pattern_or_criteria_item_and_criteria_item.go"
 MODIFIEDFILE2="model_v1_filepool_default_policy_action.go" 
+# StringOrInteger, the Go type of the fields described with format "string-or-integer" (see build-client)
+MODIFIEDFILE3="string_or_integer.go"
+MODIFIEDFILE4="string_or_integer_test.go"
 
 default: install
 
@@ -67,8 +70,8 @@ openapi-generator-cli.jar:
 	wget https://repo1.maven.org/maven2/org/openapitools/openapi-generator-cli/6.6.0/openapi-generator-cli-6.6.0.jar -O openapi-generator-cli.jar
 
 build-client: openapi-generator-cli.jar
-	java -jar openapi-generator-cli.jar generate -i 'goClientZip/PowerScale_API_9.5.0.json' -g go --type-mappings integer+unsigned64=uint64 -o ${CLIENT_PATH}
-	unzip -qq -o goClientZip/powerscale-go-client.zip   ${MODIFIEDFILE1} ${MODIFIEDFILE2} -d ${CLIENT_PATH}
+	java -jar openapi-generator-cli.jar generate -i 'goClientZip/PowerScale_API_9.5.0.json' -g go --type-mappings integer+unsigned64=uint64,string+string-or-integer=StringOrInteger -o ${CLIENT_PATH}
+	unzip -qq -o goClientZip/powerscale-go-client.zip   ${MODIFIEDFILE1} ${MODIFIEDFILE2} ${MODIFIEDFILE3} ${MODIFIEDFILE4} -d ${CLIENT_PATH}
 
 compress-client:
 	cd ${CLIENT_PATH} && zip -q -o -r '../goClientZip/powerscale-go-client.zip' . -x ".git/*" -x "powerscale-go-client/*"
