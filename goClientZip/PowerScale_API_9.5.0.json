@@ -112334,6 +112334,1481 @@
         }
       },
       "type": "object"
+    },
+    "v27SnapshotWritable": {
+      "additionalProperties": false,
+      "properties": {
+        "writable": {
+          "items": {
+            "$ref": "#/definitions/v27SnapshotWritableWritableItem",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "v27SnapshotWritableWritableItem": {
+      "properties": {
+        "created": {
+          "description": "The Unix Epoch time the writable snapshot was created.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dst_path": {
+          "description": "The user supplied /ifs path of writable snapshot.",
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/",
+          "type": "string"
+        },
+        "id": {
+          "description": "The system ID given to the writable snapshot. This is useful for debugging.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "log_size": {
+          "description": "The sum in bytes of logical size of files in this writable snapshot.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "phys_size": {
+          "description": "The amount of storage in bytes used to store this writable snapshot.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "src_id": {
+          "description": "The system ID of the user supplied source snapshot. This is useful for debugging.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "src_path": {
+          "description": "The /ifs path of user supplied source snapshot. This will be null for writable snapshots pending delete.",
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/",
+          "type": "string"
+        },
+        "src_snap": {
+          "description": "The user supplied source snapshot name or ID. This will be null for writable snapshots pending delete.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "state": {
+          "description": "Writable Snapshot state.",
+          "enum": [
+            "active",
+            "deleting"
+          ],
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "required": [
+        "created",
+        "dst_path",
+        "id",
+        "log_size",
+        "phys_size",
+        "src_id",
+        "state"
+      ],
+      "type": "object"
+    },
+    "v27SnapshotWritableExtended": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/v27SnapshotWritable"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "resume": {
+              "description": "Provide this token as the 'resume' query argument to continue listing results.",
+              "maxLength": 8192,
+              "minLength": 0,
+              "type": "string"
+            },
+            "total": {
+              "description": "Total number of items available.",
+              "maximum": 9223372036854775807,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "v27SnapshotWritableItem": {
+      "properties": {
+        "dst_path": {
+          "description": "The user supplied /ifs path of writable snapshot.",
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/",
+          "type": "string",
+          "x-zone-path": true
+        },
+        "src_snap": {
+          "description": "The user supplied source snapshot name or ID. This will be null for writable snapshots pending delete.",
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "required": [
+        "dst_path",
+        "src_snap"
+      ],
+      "type": "object"
+    },
+    "v27SnapshotSchedule": {
+      "properties": {
+        "alias": {
+          "description": "Alias name to create for each snapshot.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "duration": {
+          "description": "Time in seconds added to creation time to construct expiration time.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "The schedule name.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "path": {
+          "description": "The /ifs path snapshotted.",
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/",
+          "type": "string",
+          "x-zone-path": true
+        },
+        "pattern": {
+          "description": "Pattern expanded with strftime to create snapshot names.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "schedule": {
+          "description": "The isidate compatible natural language description of the schedule.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "v27SnapshotSchedules": {
+      "additionalProperties": false,
+      "properties": {
+        "schedules": {
+          "items": {
+            "$ref": "#/definitions/v27SnapshotScheduleExtended",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "v27SnapshotScheduleExtended": {
+      "properties": {
+        "alias": {
+          "description": "Alias name to create for each snapshot.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "duration": {
+          "description": "Time in seconds added to creation time to construct expiration time.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "id": {
+          "description": "The system ID given to the schedule.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "The schedule name.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "next_run": {
+          "description": "Unix Epoch time of next snapshot to be created.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "next_snapshot": {
+          "description": "Formatted name (see pattern) of next snapshot to be created.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "path": {
+          "description": "The /ifs path snapshotted.",
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/",
+          "type": "string"
+        },
+        "pattern": {
+          "description": "Pattern expanded with strftime to create snapshot names.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "schedule": {
+          "description": "The isidate compatible natural language description of the schedule.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "zone": {
+          "description": "The Access Zone that owns the schedule.  Schedules that are not associated with an Access Zone report the System zone.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "next_run",
+        "next_snapshot",
+        "path",
+        "pattern",
+        "schedule",
+        "zone"
+      ],
+      "type": "object"
+    },
+    "v27SnapshotSchedulesExtended": {
+      "additionalProperties": false,
+      "properties": {
+        "resume": {
+          "description": "Provide this token as the 'resume' query argument to continue listing results.",
+          "maxLength": 8192,
+          "minLength": 0,
+          "type": "string"
+        },
+        "schedules": {
+          "items": {
+            "$ref": "#/definitions/v27SnapshotScheduleExtended",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array",
+          "x-privilege": "ISI_PRIV_SNAPSHOT_SCHEDULES"
+        },
+        "total": {
+          "description": "Total number of items available.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "v27CreateSnapshotScheduleResponse": {
+      "properties": {
+        "id": {
+          "description": "The ID of the newly created snapshot schedule.",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "type": "object",
+      "x-privilege": "ISI_PRIV_SNAPSHOT_SCHEDULES"
+    },
+    "v27SnapshotScheduleCreateParams": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/v27SnapshotSchedule"
+        },
+        {
+          "properties": {
+            "name": {
+              "description": "The schedule name.",
+              "maxLength": 255,
+              "minLength": 0,
+              "type": "string"
+            },
+            "path": {
+              "description": "The /ifs path snapshotted.",
+              "maxLength": 4096,
+              "minLength": 4,
+              "pattern": "^/ifs$|^/ifs/",
+              "type": "string",
+              "x-zone-path": true
+            },
+            "pattern": {
+              "description": "Pattern expanded with strftime to create snapshot names.",
+              "maxLength": 255,
+              "minLength": 0,
+              "type": "string"
+            },
+            "schedule": {
+              "description": "The isidate compatible natural language description of the schedule.",
+              "maxLength": 255,
+              "minLength": 0,
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "path",
+            "pattern",
+            "schedule"
+          ],
+          "type": "object",
+          "x-privilege": "ISI_PRIV_SNAPSHOT_SCHEDULES"
+        }
+      ]
+    },
+    "v27SnapshotSnapshot": {
+      "properties": {
+        "alias": {
+          "description": "Alias name to create for this snapshot. If null, remove any alias.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "expires": {
+          "description": "The Unix Epoch time the snapshot will expire and be eligible for automatic deletion.",
+          "maximum": 4294967295,
+          "type": "integer"
+        },
+        "name": {
+          "description": "The user or system supplied snapshot name. This will be null for snapshots pending delete.",
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "v27SnapshotSnapshots": {
+      "additionalProperties": false,
+      "properties": {
+        "snapshots": {
+          "items": {
+            "$ref": "#/definitions/v27SnapshotAliasExtended",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "v27SnapshotAliasExtended": {
+      "properties": {
+        "alias": {
+          "description": "The name of the alias, none for real snapshots.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "created": {
+          "description": "The Unix Epoch time the snapshot was created.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expires": {
+          "description": "The Unix Epoch time the snapshot will expire and be eligible for automatic deletion.",
+          "maximum": 4294967295,
+          "type": "integer"
+        },
+        "has_locks": {
+          "description": "True if the snapshot has one or more locks present (see the locks subresource of a snapshot for a list of locks).",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The system ID given to the snapshot. This is useful for tracking the status of delete pending snapshots.",
+          "maximum": 4294967295,
+          "type": "integer"
+        },
+        "name": {
+          "description": "The user or system supplied snapshot name. This will be null for snapshots pending delete.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "path": {
+          "description": "The /ifs path snapshotted.",
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/|^LIVE$",
+          "type": "string"
+        },
+        "pct_filesystem": {
+          "description": "Percentage of /ifs used for storing this snapshot.",
+          "type": "number"
+        },
+        "pct_reserve": {
+          "description": "Percentage of configured snapshot reserved used for storing this snapshot.",
+          "type": "number"
+        },
+        "schedule": {
+          "description": "The name of the schedule used to create this snapshot, if applicable.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "shadow_bytes": {
+          "description": "The amount of shadow bytes referred to by this snapshot.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "size": {
+          "description": "The amount of storage in bytes used to store this snapshot.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "description": "The state of this snapshot.",
+          "enum": [
+            "active",
+            "deleting"
+          ],
+          "minLength": 0,
+          "type": "string"
+        },
+        "target_id": {
+          "description": "The ID of the snapshot pointed to if this is an alias. 18446744073709551615 (max uint64) is returned for an alias to the live filesystem.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "target_name": {
+          "description": "The name of the snapshot pointed to if this is an alias.",
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "required": [
+        "created",
+        "has_locks",
+        "id",
+        "pct_filesystem",
+        "pct_reserve",
+        "shadow_bytes",
+        "size",
+        "state"
+      ],
+      "type": "object"
+    },
+    "v27SnapshotSnapshotsExtended": {
+      "additionalProperties": false,
+      "properties": {
+        "resume": {
+          "description": "Provide this token as the 'resume' query argument to continue listing results.",
+          "maxLength": 8192,
+          "minLength": 0,
+          "type": "string"
+        },
+        "snapshots": {
+          "items": {
+            "$ref": "#/definitions/v27SnapshotAliasExtended",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array",
+          "x-privilege": "ISI_PRIV_SNAPSHOT_SNAPSHOTMANAGEMENT"
+        },
+        "total": {
+          "description": "Total number of items available.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "v27CreateSnapshotSnapshotResponse": {
+      "properties": {
+        "alias": {
+          "description": "Alias name to create for this snapshot. If null, remove any alias.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "created": {
+          "description": "The Unix Epoch time the snapshot was created.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expires": {
+          "description": "The Unix Epoch time the snapshot will expire and be eligible for automatic deletion.",
+          "maximum": 4294967295,
+          "type": "integer"
+        },
+        "has_locks": {
+          "description": "True if the snapshot has one or more locks present (see the locks subresource of a snapshot for a list of locks).",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The system ID given to the snapshot. This is useful for tracking the status of delete pending snapshots.",
+          "maximum": 4294967295,
+          "type": "integer"
+        },
+        "name": {
+          "description": "The user or system supplied snapshot name. This will be null for snapshots pending delete.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "path": {
+          "description": "The /ifs path snapshotted.",
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/|^LIVE$",
+          "type": "string"
+        },
+        "pct_filesystem": {
+          "description": "Percentage of /ifs used for storing this snapshot.",
+          "type": "number"
+        },
+        "pct_reserve": {
+          "description": "Percentage of configured snapshot reserved used for storing this snapshot.",
+          "type": "number"
+        },
+        "schedule": {
+          "description": "The name of the schedule used to create this snapshot, if applicable.",
+          "minLength": 0,
+          "type": "string"
+        },
+        "shadow_bytes": {
+          "description": "The amount of shadow bytes referred to by this snapshot.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "size": {
+          "description": "The amount of storage in bytes used to store this snapshot.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "state": {
+          "description": "The state of this snapshot.",
+          "enum": [
+            "active",
+            "deleting"
+          ],
+          "minLength": 0,
+          "type": "string"
+        },
+        "target_id": {
+          "description": "The ID of the snapshot pointed to if this is an alias. 18446744073709551615 (max uint64) is returned for an alias to the live filesystem.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "target_name": {
+          "description": "The name of the snapshot pointed to if this is an alias.",
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "required": [
+        "created",
+        "has_locks",
+        "id",
+        "pct_filesystem",
+        "pct_reserve",
+        "shadow_bytes",
+        "size",
+        "state"
+      ],
+      "type": "object",
+      "x-privilege": "ISI_PRIV_SNAPSHOT_SNAPSHOTMANAGEMENT"
+    },
+    "v27SnapshotSnapshotCreateParams": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/v27SnapshotSnapshot"
+        },
+        {
+          "properties": {
+            "path": {
+              "description": "The /ifs path snapshotted.",
+              "maxLength": 4096,
+              "minLength": 4,
+              "pattern": "^/ifs$|^/ifs/|^LIVE$",
+              "type": "string",
+              "x-zone-path": true
+            }
+          },
+          "required": [
+            "path"
+          ],
+          "type": "object",
+          "x-privilege": "ISI_PRIV_SNAPSHOT_SNAPSHOTMANAGEMENT"
+        }
+      ]
+    },
+    "v27Zones": {
+      "additionalProperties": false,
+      "properties": {
+        "zones": {
+          "items": {
+            "$ref": "#/definitions/v27ZoneExtended",
+            "description": "Specifies properties for access zones."
+          },
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "v27ZoneExtended": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/v27Zone"
+        },
+        {
+          "properties": {
+            "create_local_provider": {
+              "description": "If set to false, the zone will not have a dedicated local authentication provider created.",
+              "type": "boolean"
+            },
+            "creation_pending": {
+              "description": "True while the access zone is still being created. An access zone cannot be referenced by a network pool until creation completes. Read-only.",
+              "type": "boolean"
+            },
+            "groupnet": {
+              "description": "Groupnet identifier",
+              "type": "string"
+            },
+            "id": {
+              "description": "Specifies the system-assigned ID for the access zone. This value is returned when an access zone is created through the POST method",
+              "type": "string"
+            },
+            "system": {
+              "description": "True if the access zone is built-in.",
+              "type": "boolean"
+            },
+            "zone_id": {
+              "description": "Specifies the access zone ID on the system.",
+              "type": "integer"
+            }
+          },
+          "type": "object"
+        }
+      ]
+    },
+    "v27Zone": {
+      "description": "Specifies properties for access zones.",
+      "properties": {
+        "alternate_system_provider": {
+          "description": "Specifies an alternate system provider.",
+          "type": "string"
+        },
+        "auth_providers": {
+          "description": "Specifies the list of authentication providers available on this access zone.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cache_entry_expiry": {
+          "description": "Specifies amount of time in seconds to cache a user/group.",
+          "type": "integer"
+        },
+        "client_networks": {
+          "description": "List of IP address ranges whose client traffic is resolved to this access zone during source-based zone resolution.",
+          "items": {
+            "$ref": "#/definitions/v27GroupnetSubnetScServiceAddr",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "create_path": {
+          "description": "Determines if a path is created when a path does not exist.",
+          "type": "boolean"
+        },
+        "force_overlap": {
+          "description": "Allow for overlapping base path. Note: this option cannot override an overlap with a zone that has snapshot_zone_aware or quota_zone_aware enabled, and a zone that overlaps another zone cannot enable either. If the cluster zone_aware_default setting is true, new zones enable both by default, so set snapshot_zone_aware=false and quota_zone_aware=false when using this option.",
+          "type": "boolean"
+        },
+        "home_directory_umask": {
+          "description": "Specifies the permissions set on automatically created user home directories.",
+          "type": "integer"
+        },
+        "ifs_restricted": {
+          "description": "Specifies a list of users and groups that have read and write access to /ifs.",
+          "items": {
+            "$ref": "#/definitions/v27AuthAccessAccessItemFileGroup",
+            "description": "Specifies properties for a persona, which consists of either a 'type' and a 'name' or an 'ID'."
+          },
+          "type": "array"
+        },
+        "map_untrusted": {
+          "description": "Maps untrusted domains to this NetBIOS domain during authentication.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Specifies the access zone name.",
+          "type": "string"
+        },
+        "negative_cache_entry_expiry": {
+          "description": "Specifies number of seconds the negative cache entry is valid.",
+          "type": "integer"
+        },
+        "netbios_name": {
+          "description": "Specifies the NetBIOS name.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Specifies the access zone base directory path.",
+          "type": "string"
+        },
+        "quota_zone_aware": {
+          "description": "Enable zone-aware quota management for this access zone.",
+          "type": "boolean"
+        },
+        "skeleton_directory": {
+          "description": "Specifies the skeleton directory that is used for user home directories.",
+          "type": "string"
+        },
+        "snapshot_zone_aware": {
+          "description": "Enable zone-aware snapshot management for this access zone.",
+          "type": "boolean"
+        },
+        "system_provider": {
+          "description": "Specifies the system provider for the access zone.",
+          "type": "string"
+        },
+        "user_mapping_rules": {
+          "description": "Specifies the current ID mapping rules.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "v27AuthAccessAccessItemFileGroup": {
+      "properties": {
+        "id": {
+          "description": "Specifies the serialized form of a persona, which can be 'UID:0', 'USER:name', 'GID:0', 'GROUP:wheel', or 'SID:S-1-1'.",
+          "maxLength": 261,
+          "minLength": 0,
+          "type": "string"
+        },
+        "name": {
+          "description": "Specifies the persona name, which must be combined with a type.",
+          "maxLength": 255,
+          "minLength": 0,
+          "type": "string"
+        },
+        "type": {
+          "description": "Specifies the type of persona, which must be combined with a name.",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "v27GroupnetSubnetScServiceAddr": {
+      "properties": {
+        "high": {
+          "description": "High IP",
+          "maxLength": 40,
+          "minLength": 1,
+          "pattern": "(^([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])(\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])){3}$|^[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,5}::([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,5})?$|^[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){7}$)",
+          "pattern_failed_msg": "The value %s is not a valid IPv4 (e.g. 1.2.3.4) or Ipv6 (e.g. 1:2:3:4:5:6:7:8) address.",
+          "type": "string"
+        },
+        "low": {
+          "description": "Low IP",
+          "maxLength": 40,
+          "minLength": 1,
+          "pattern": "(^([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])(\\.([01]?[0-9]?[0-9]|2[0-4][0-9]|25[0-5])){3}$|^[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,5}::([0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){0,5})?$|^[0-9A-Fa-f]{1,4}(:[0-9A-Fa-f]{1,4}){7}$)",
+          "pattern_failed_msg": "The value %s is not a valid IPv4 (e.g. 1.2.3.4) or Ipv6 (e.g. 1:2:3:4:5:6:7:8) address.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "high",
+        "low"
+      ],
+      "type": "object"
+    },
+    "v27ZonesExtended": {
+      "additionalProperties": false,
+      "properties": {
+        "zones": {
+          "items": {
+            "$ref": "#/definitions/v27ZoneExtendedExtended",
+            "description": "Specifies properties for access zones."
+          },
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "v27ZoneExtendedExtended": {
+      "properties": {
+        "alternate_system_provider": {
+          "description": "Specifies an alternate system provider.",
+          "type": "string"
+        },
+        "auth_providers": {
+          "description": "Specifies the list of authentication providers available on this access zone.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "cache_entry_expiry": {
+          "description": "Specifies amount of time in seconds to cache a user/group.",
+          "type": "integer"
+        },
+        "client_networks": {
+          "description": "List of IP address ranges whose client traffic is resolved to this access zone during source-based zone resolution.",
+          "items": {
+            "$ref": "#/definitions/v27GroupnetSubnetScServiceAddr",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array"
+        },
+        "create_local_provider": {
+          "description": "If set to false, the zone will not have a dedicated local authentication provider created.",
+          "type": "boolean"
+        },
+        "create_path": {
+          "description": "Determines if a path is created when a path does not exist.",
+          "type": "boolean"
+        },
+        "creation_pending": {
+          "description": "True while the access zone is still being created. An access zone cannot be referenced by a network pool until creation completes. Read-only.",
+          "type": "boolean"
+        },
+        "groupnet": {
+          "description": "Groupnet identifier",
+          "type": "string"
+        },
+        "home_directory_umask": {
+          "description": "Specifies the permissions set on automatically created user home directories.",
+          "type": "integer"
+        },
+        "id": {
+          "description": "Specifies the system-assigned ID for the access zone. This value is returned when an access zone is created through the POST method",
+          "type": "string"
+        },
+        "ifs_restricted": {
+          "description": "Specifies a list of users and groups that have read and write access to /ifs.",
+          "items": {
+            "$ref": "#/definitions/v27AuthAccessAccessItemFileGroup",
+            "description": "Specifies properties for a persona, which consists of either a 'type' and a 'name' or an 'ID'."
+          },
+          "type": "array"
+        },
+        "map_untrusted": {
+          "description": "Maps untrusted domains to this NetBIOS domain during authentication.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Specifies the access zone name.",
+          "type": "string"
+        },
+        "negative_cache_entry_expiry": {
+          "description": "Specifies number of seconds the negative cache entry is valid.",
+          "type": "integer"
+        },
+        "netbios_name": {
+          "description": "Specifies the NetBIOS name.",
+          "type": "string"
+        },
+        "path": {
+          "description": "Specifies the access zone base directory path.",
+          "type": "string"
+        },
+        "quota_zone_aware": {
+          "description": "Enable zone-aware quota management for this access zone.",
+          "type": "boolean"
+        },
+        "skeleton_directory": {
+          "description": "Specifies the skeleton directory that is used for user home directories.",
+          "type": "string"
+        },
+        "snapshot_zone_aware": {
+          "description": "Enable zone-aware snapshot management for this access zone.",
+          "type": "boolean"
+        },
+        "system": {
+          "description": "True if the access zone is built-in.",
+          "type": "boolean"
+        },
+        "system_provider": {
+          "description": "Specifies the system provider for the access zone.",
+          "type": "string"
+        },
+        "user_mapping_rules": {
+          "description": "Specifies the current ID mapping rules.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "zone_id": {
+          "description": "Specifies the access zone ID on the system.",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "v27ZoneCreateParams": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/v27Zone"
+        },
+        {
+          "description": "Specifies properties for access zones.",
+          "properties": {
+            "create_local_provider": {
+              "description": "If set to false, the zone will not have a dedicated local authentication provider created.",
+              "type": "boolean"
+            },
+            "groupnet": {
+              "description": "Groupnet identifier",
+              "type": "string"
+            },
+            "name": {
+              "description": "Specifies the access zone name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "v27QuotaQuotas": {
+      "additionalProperties": false,
+      "properties": {
+        "quotas": {
+          "items": {
+            "$ref": "#/definitions/v27QuotaQuotaExtended",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "v27QuotaQuotaExtended": {
+      "properties": {
+        "container": {
+          "description": "If true, SMB shares using the quota directory see the quota thresholds as share size.",
+          "type": "boolean"
+        },
+        "description": {
+          "description": "User settable free form text description of the quota.",
+          "maxLength": 4095,
+          "minLength": 0,
+          "type": "string"
+        },
+        "efficiency_ratio": {
+          "description": "Represents the ratio of logical space provided to physical space used. This accounts for protection overhead, metadata, and compression ratios for the data.",
+          "maximum": 1.79769e+308,
+          "minimum": 0.0,
+          "type": "number",
+          "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT_EFFICIENCYRATIO"
+        },
+        "enforced": {
+          "description": "True if the quota provides enforcement, otherwise a accounting quota.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The system ID given to the quota.",
+          "maxLength": 32,
+          "minLength": 32,
+          "type": "string"
+        },
+        "include_snapshots": {
+          "description": "If true, quota governs snapshot data as well as head data.",
+          "type": "boolean"
+        },
+        "labels": {
+          "description": "Tags to identify a quota domain.",
+          "maxLength": 1024,
+          "minLength": 0,
+          "type": "string"
+        },
+        "linked": {
+          "description": "For user, group and directory quotas, true if the quota is linked and controlled by a parent default-* quota. Linked quotas cannot be modified until they are unlinked.",
+          "type": "boolean"
+        },
+        "notifications": {
+          "description": "Summary of notifications: 'custom' indicates one or more notification rules available from the notifications sub-resource; 'default' indicates system default rules are used; 'disabled' indicates that no notifications will be used for this quota.; 'badmap' indicates that notification rule has problem in rule map.",
+          "enum": [
+            "custom",
+            "default",
+            "disabled",
+            "badmap"
+          ],
+          "maxLength": 8,
+          "minLength": 6,
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/",
+          "type": "string"
+        },
+        "persona": {
+          "$ref": "#/definitions/v27AuthAccessAccessItemFileGroup",
+          "description": "Specifies properties for a persona, which consists of either a 'type' and a 'name' or an 'ID'."
+        },
+        "ready": {
+          "description": "True if the default resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "reduction_ratio": {
+          "description": "Represents the ratio of logical space provided to physical data space used. This accounts for compression and data deduplication effects.",
+          "maximum": 1.79769e+308,
+          "minimum": 0.0,
+          "type": "number",
+          "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT_REDUCTIONRATIO"
+        },
+        "thresholds": {
+          "$ref": "#/definitions/v27QuotaQuotaThresholdsExtended",
+          "description": ""
+        },
+        "thresholds_on": {
+          "description": "Thresholds apply on quota accounting metric.",
+          "enum": [
+            "applogicalsize",
+            "fslogicalsize",
+            "physicalsize"
+          ],
+          "type": "string",
+          "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT_THRESHOLDSON"
+        },
+        "type": {
+          "description": "The type of quota.",
+          "enum": [
+            "directory",
+            "user",
+            "group",
+            "default-directory",
+            "default-user",
+            "default-group"
+          ],
+          "type": "string"
+        },
+        "usage": {
+          "$ref": "#/definitions/v27QuotaQuotaUsage",
+          "description": ""
+        }
+      },
+      "required": [
+        "container",
+        "enforced",
+        "id",
+        "include_snapshots",
+        "notifications",
+        "ready",
+        "thresholds",
+        "type",
+        "usage"
+      ],
+      "type": "object"
+    },
+    "v27QuotaQuotaUsage": {
+      "properties": {
+        "applogical": {
+          "description": "Bytes used by governed data apparent to application.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "applogical_ready": {
+          "description": "True if applogical resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "fslogical": {
+          "description": "Bytes used by governed data apparent to filesystem.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "fslogical_ready": {
+          "description": "True if fslogical resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "fsphysical": {
+          "description": "Physical data usage adjusted to account for shadow store efficiency",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer",
+          "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT_USAGE_FSPHYSICAL"
+        },
+        "fsphysical_ready": {
+          "description": "True if fsphysical resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "inodes": {
+          "description": "Number of inodes (filesystem entities) used by governed data.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "inodes_ready": {
+          "description": "True if inodes resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "physical": {
+          "description": "Bytes used for governed data and filesystem overhead.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "physical_data": {
+          "description": "Number of physical blocks for file data",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "physical_data_ready": {
+          "description": "True if physical_data resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "physical_protection": {
+          "description": "Number of physical blocks for file protection",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "physical_protection_ready": {
+          "description": "True if physical_protection resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "physical_ready": {
+          "description": "True if physical resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        },
+        "shadow_refs": {
+          "description": "Number of shadow references (cloned, deduplicated or packed filesystem blocks) used by governed data.",
+          "maximum": 9223372036854775807,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shadow_refs_ready": {
+          "description": "True if shadow_refs resource accounting is accurate on the quota. If false, this quota is waiting on completion of a QuotaScan job.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "applogical",
+        "applogical_ready",
+        "fslogical",
+        "fslogical_ready",
+        "fsphysical_ready",
+        "inodes",
+        "inodes_ready",
+        "physical",
+        "physical_data",
+        "physical_data_ready",
+        "physical_protection",
+        "physical_protection_ready",
+        "physical_ready",
+        "shadow_refs",
+        "shadow_refs_ready"
+      ],
+      "type": "object"
+    },
+    "v27QuotaQuotaThresholdsExtended": {
+      "properties": {
+        "advisory": {
+          "description": "Usage bytes at which notifications will be sent but writes will not be denied.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "advisory_exceeded": {
+          "description": "True if the advisory threshold has been hit.",
+          "type": "boolean"
+        },
+        "advisory_last_exceeded": {
+          "description": "Time at which advisory threshold was hit.",
+          "type": "integer"
+        },
+        "hard": {
+          "description": "Usage bytes at which further writes will be denied.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "hard_exceeded": {
+          "description": "True if the hard threshold has been hit.",
+          "type": "boolean"
+        },
+        "hard_last_exceeded": {
+          "description": "Time at which hard threshold was hit.",
+          "type": "integer"
+        },
+        "percent_advisory": {
+          "description": "Advisory threshold as percent of hard threshold. Usage bytes at which notifications will be sent but writes will not be denied.",
+          "maximum": 99.99,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "percent_soft": {
+          "description": "Soft threshold as percent of hard threshold. Usage bytes at which notifications will be sent and soft grace time will be started.",
+          "maximum": 99.99,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "soft": {
+          "description": "Usage bytes at which notifications will be sent and soft grace time will be started.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "soft_exceeded": {
+          "description": "True if the soft threshold has been hit.",
+          "type": "boolean"
+        },
+        "soft_grace": {
+          "description": "Time in seconds after which the soft threshold has been hit before writes will be denied.",
+          "minimum": 1,
+          "type": "integer"
+        },
+        "soft_last_exceeded": {
+          "description": "Time at which soft threshold was hit",
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "v27QuotaQuota": {
+      "properties": {
+        "container": {
+          "description": "If true, SMB shares using the quota directory see the quota thresholds as share size.",
+          "type": "boolean"
+        },
+        "description": {
+          "description": "Free form text description of the quota.",
+          "maxLength": 4095,
+          "minLength": 0,
+          "type": "string"
+        },
+        "enforced": {
+          "description": "True if the quota provides enforcement, otherwise an accounting quota.",
+          "type": "boolean"
+        },
+        "force": {
+          "description": "Force creation of quotas on the root of /ifs or percent based quotas.",
+          "type": "boolean"
+        },
+        "ignore_limit_checks": {
+          "description": "If true, skip child quota's threshold comparison with parent quota path.",
+          "type": "boolean"
+        },
+        "labels": {
+          "description": "Tags to identify a quota domain.",
+          "maxLength": 1024,
+          "minLength": 0,
+          "type": "string"
+        },
+        "linked": {
+          "description": "If false and the quota is linked, the system will automatically attempt to unlink.",
+          "type": "boolean"
+        },
+        "thresholds": {
+          "$ref": "#/definitions/v27QuotaQuotaThresholds",
+          "description": ""
+        },
+        "thresholds_include_overhead": {
+          "description": "This option is deprecated. Use the option 'thresholds_on' to select the usage on which thresholds to apply.",
+          "type": "boolean"
+        },
+        "thresholds_on": {
+          "default": "fslogicalsize",
+          "description": "Thresholds apply on quota accounting metric.",
+          "enum": [
+            "applogicalsize",
+            "fslogicalsize",
+            "physicalsize"
+          ],
+          "type": "string",
+          "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT_THRESHOLDSON"
+        }
+      },
+      "type": "object",
+      "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT"
+    },
+    "v27QuotaQuotaThresholds": {
+      "properties": {
+        "advisory": {
+          "description": "Usage bytes at which notifications will be sent but writes will not be denied.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "hard": {
+          "description": "Usage bytes at which further writes will be denied.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "percent_advisory": {
+          "description": "Advisory threshold as percent of hard threshold.",
+          "maximum": 99.99,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "percent_soft": {
+          "description": "Soft threshold as percent of hard threshold.",
+          "maximum": 99.99,
+          "minimum": 0.01,
+          "type": "number"
+        },
+        "soft": {
+          "description": "Usage bytes at which notifications will be sent and soft grace time will be started.",
+          "maximum": 9223372036854775807,
+          "minimum": 1,
+          "type": "integer"
+        },
+        "soft_grace": {
+          "description": "Time in seconds after which the soft threshold has been hit before writes will be denied.",
+          "maximum": 1073741823,
+          "minimum": 1,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "v27QuotaQuotaCreateParams": {
+      "properties": {
+        "container": {
+          "description": "If true, SMB shares using the quota directory see the quota thresholds as share size.",
+          "type": "boolean"
+        },
+        "description": {
+          "description": "Free form text description of the quota.",
+          "maxLength": 4095,
+          "minLength": 0,
+          "type": "string"
+        },
+        "enforced": {
+          "description": "True if the quota provides enforcement, otherwise an accounting quota.",
+          "type": "boolean"
+        },
+        "force": {
+          "description": "Force creation of quotas on the root of /ifs or percent based quotas.",
+          "type": "boolean"
+        },
+        "ignore_limit_checks": {
+          "description": "If true, skip child quota's threshold comparison with parent quota path.",
+          "type": "boolean"
+        },
+        "include_snapshots": {
+          "description": "If true, quota governs snapshot data as well as head data.",
+          "type": "boolean"
+        },
+        "labels": {
+          "description": "Tags to identify a quota domain.",
+          "maxLength": 1024,
+          "minLength": 0,
+          "type": "string"
+        },
+        "path": {
+          "maxLength": 4096,
+          "minLength": 4,
+          "pattern": "^/ifs$|^/ifs/",
+          "type": "string"
+        },
+        "persona": {
+          "$ref": "#/definitions/v27AuthAccessAccessItemFileGroup",
+          "description": "Specifies properties for a persona, which consists of either a 'type' and a 'name' or an 'ID'."
+        },
+        "thresholds": {
+          "$ref": "#/definitions/v27QuotaQuotaThresholds",
+          "description": ""
+        },
+        "thresholds_include_overhead": {
+          "description": "This option is deprecated. Use the option 'thresholds_on' to select the usage on which thresholds to apply.",
+          "type": "boolean"
+        },
+        "thresholds_on": {
+          "default": "fslogicalsize",
+          "description": "Thresholds apply on quota accounting metric.",
+          "enum": [
+            "applogicalsize",
+            "fslogicalsize",
+            "physicalsize"
+          ],
+          "type": "string",
+          "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT_THRESHOLDSON"
+        },
+        "type": {
+          "description": "The type of quota.",
+          "enum": [
+            "directory",
+            "user",
+            "group",
+            "default-directory",
+            "default-user",
+            "default-group"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "include_snapshots",
+        "path",
+        "type"
+      ],
+      "type": "object",
+      "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT"
+    },
+    "v27QuotaQuotasExtended": {
+      "additionalProperties": false,
+      "properties": {
+        "quotas": {
+          "items": {
+            "$ref": "#/definitions/v27QuotaQuotaExtended",
+            "description": ""
+          },
+          "minItems": 0,
+          "type": "array",
+          "x-privilege": "ISI_PRIV_QUOTA_QUOTAMANAGEMENT"
+        },
+        "resume": {
+          "description": "Provide this token as the 'resume' query argument to continue listing results.",
+          "maxLength": 8192,
+          "minLength": 0,
+          "type": "string"
+        }
+      },
+      "type": "object"
     }
   },
   "host": "YOUR_CLUSTER_HOSTNAME_OR_NODE_IP:8080",
@@ -182732,6 +184207,1255 @@
         },
         "tags": [
           "Upgrade"
+        ]
+      }
+    },
+    "/platform/27/quota/quotas": {
+      "delete": {
+        "description": "Delete all or matching quotas. For any query argument not supplied, the default behavior is return all.",
+        "operationId": "deleteQuotav27QuotaQuotas",
+        "parameters": [
+          {
+            "description": "Only delete quotas with this enforcement (non-accounting).",
+            "in": "query",
+            "name": "enforced",
+            "type": "boolean"
+          },
+          {
+            "description": "Only delete quotas with include_snapshots settings.",
+            "in": "query",
+            "name": "include_snapshots",
+            "type": "boolean"
+          },
+          {
+            "description": "Only delete quotas matching this path (see also recurse_path_*).",
+            "in": "query",
+            "name": "path",
+            "type": "string"
+          },
+          {
+            "description": "Only delete user or group quotas matching this persona (must be used with the corresponding type argument).  Format is <PERSONA_TYPE>:<string/integer>, where PERSONA_TYPE is one of USER, GROUP, SID, ID, or GID.",
+            "in": "query",
+            "name": "persona",
+            "type": "string"
+          },
+          {
+            "description": "If used with the path argument, delete all quotas at that path or any descendant sub-directory.",
+            "in": "query",
+            "name": "recurse_path_children",
+            "type": "boolean"
+          },
+          {
+            "description": "If used with the path argument, delete all quotas at that path or any parent directory.",
+            "in": "query",
+            "name": "recurse_path_parents",
+            "type": "boolean"
+          },
+          {
+            "description": "Only delete quotas matching this type.",
+            "enum": [
+              "directory",
+              "user",
+              "group",
+              "default-directory",
+              "default-user",
+              "default-group"
+            ],
+            "in": "query",
+            "name": "type",
+            "type": "string"
+          },
+          {
+            "description": "Optional named zone. Limits the request to quotas in that Access Zone, and is used for user and group resolution.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Quota"
+        ]
+      },
+      "get": {
+        "description": "List all or matching quotas. Can also be used to retrieve quota state from existing reports. For any query argument not supplied, the default behavior is to return all.",
+        "operationId": "listQuotav27QuotaQuotas",
+        "parameters": [
+          {
+            "description": "Only list enforced quotas.",
+            "in": "query",
+            "name": "enforced",
+            "type": "boolean"
+          },
+          {
+            "description": "Set to true to only list quotas which have exceeded one or more of their thresholds.",
+            "in": "query",
+            "name": "exceeded",
+            "type": "boolean"
+          },
+          {
+            "description": "Only list quotas with include_snapshots setting.",
+            "in": "query",
+            "name": "include_snapshots",
+            "type": "boolean"
+          },
+          {
+            "description": "Return no more than this many results at once (see resume).",
+            "in": "query",
+            "maximum": 4294967295,
+            "minimum": 1,
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Only list quotas matching this path (see also recurse_path_*).",
+            "in": "query",
+            "name": "path",
+            "type": "string"
+          },
+          {
+            "description": "Only list user or group quotas matching this persona (must be used with the corresponding type argument).  Format is <PERSONA_TYPE>:<string/integer>, where PERSONA_TYPE is one of USER, GROUP, SID, ID, or GID.",
+            "in": "query",
+            "name": "persona",
+            "type": "string"
+          },
+          {
+            "description": "If used with the path argument, match all quotas at that path or any descendant sub-directory.",
+            "in": "query",
+            "name": "recurse_path_children",
+            "type": "boolean"
+          },
+          {
+            "description": "If used with the path argument, match all quotas at that path or any parent directory.",
+            "in": "query",
+            "name": "recurse_path_parents",
+            "type": "boolean"
+          },
+          {
+            "description": "Use the named report as a source rather than the live quotas. See the /q/quota/reports resource for a list of valid reports.",
+            "in": "query",
+            "name": "report_id",
+            "type": "string"
+          },
+          {
+            "description": "If true, resolve group and user names in personas.",
+            "in": "query",
+            "name": "resolve_names",
+            "type": "boolean"
+          },
+          {
+            "description": "Continue returning results from previous call using this token (token should come from the previous call, resume cannot be used with other options).",
+            "in": "query",
+            "maxLength": 8192,
+            "minLength": 0,
+            "name": "resume",
+            "type": "string"
+          },
+          {
+            "description": "Only list quotas matching this type.",
+            "enum": [
+              "directory",
+              "user",
+              "group",
+              "default-directory",
+              "default-user",
+              "default-group"
+            ],
+            "in": "query",
+            "name": "type",
+            "type": "string"
+          },
+          {
+            "description": "Optional named zone. Limits the request to quotas in that Access Zone, and is used for user and group resolution.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List all or matching quotas. Can also be used to retrieve quota state from existing reports. For any query argument not supplied, the default behavior is to return all.",
+            "schema": {
+              "$ref": "#/definitions/v27QuotaQuotasExtended"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Quota"
+        ]
+      },
+      "post": {
+        "description": "Create a new quota.",
+        "operationId": "createQuotav27QuotaQuota",
+        "parameters": [
+          {
+            "description": "Optional named zone. The quota path must lie within that Access Zone, which is also used for user and group resolution.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "v27QuotaQuota",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27QuotaQuotaCreateParams"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Create a new quota.",
+            "schema": {
+              "$ref": "#/definitions/CreateResponse"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Quota"
+        ]
+      }
+    },
+    "/platform/27/quota/quotas/{v27QuotaQuotaId}": {
+      "delete": {
+        "description": "Delete the quota.",
+        "operationId": "deleteQuotav27QuotaQuota",
+        "parameters": [
+          {
+            "description": "Optional named zone that scopes the request. A system administrator must supply this to manage a quota belonging to a zone-aware access zone.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Delete the quota.",
+            "in": "path",
+            "name": "v27QuotaQuotaId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Quota"
+        ]
+      },
+      "get": {
+        "description": "Retrieve quota information.",
+        "operationId": "getQuotav27QuotaQuota",
+        "parameters": [
+          {
+            "description": "If true, resolve group and user names in personas.",
+            "in": "query",
+            "name": "resolve_names",
+            "type": "boolean"
+          },
+          {
+            "description": "Optional named zone. Limits the request to quotas in that Access Zone, and is used for user and group resolution.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Retrieve quota information.",
+            "in": "path",
+            "name": "v27QuotaQuotaId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve quota information.",
+            "schema": {
+              "$ref": "#/definitions/v27QuotaQuotas"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Quota"
+        ]
+      },
+      "put": {
+        "description": "Modify quota. All input fields are optional, but one or more must be supplied.",
+        "operationId": "updateQuotav27QuotaQuota",
+        "parameters": [
+          {
+            "description": "Optional named zone that scopes the request. A system administrator must supply this to manage a quota belonging to a zone-aware access zone.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "v27QuotaQuota",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27QuotaQuota"
+            }
+          },
+          {
+            "description": "Modify quota. All input fields are optional, but one or more must be supplied.",
+            "in": "path",
+            "name": "v27QuotaQuotaId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Quota"
+        ]
+      }
+    },
+    "/platform/27/zones": {
+      "get": {
+        "description": "List all access zones.",
+        "operationId": "listZonesv27Zones",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List all access zones.",
+            "schema": {
+              "$ref": "#/definitions/v27ZonesExtended"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Zones"
+        ]
+      },
+      "post": {
+        "description": "Create a new access zone.",
+        "operationId": "createZonesv27Zone",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "v27Zone",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27ZoneCreateParams"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Create a new access zone.",
+            "schema": {
+              "$ref": "#/definitions/CreateResponse"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Zones"
+        ]
+      }
+    },
+    "/platform/27/zones/{v27ZoneId}": {
+      "delete": {
+        "description": "Delete the access zone.",
+        "operationId": "deleteZonesv27Zone",
+        "parameters": [
+          {
+            "description": "Force deletion by automatically removing the zone from any network pool's client_mapped_zones before deleting. Without this flag, deletion is blocked if the zone appears in any pool's client_mapped_zones.",
+            "in": "query",
+            "name": "force",
+            "type": "boolean"
+          },
+          {
+            "description": "Delete the access zone.",
+            "in": "path",
+            "name": "v27ZoneId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Zones"
+        ]
+      },
+      "get": {
+        "description": "Retrieve the access zone information.",
+        "operationId": "getZonesv27Zone",
+        "parameters": [
+          {
+            "description": "Retrieve the access zone information.",
+            "in": "path",
+            "name": "v27ZoneId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve the access zone information.",
+            "schema": {
+              "$ref": "#/definitions/v27Zones"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Zones"
+        ]
+      },
+      "put": {
+        "description": "Modify the access zone. All input fields are optional, but one or more must be supplied.",
+        "operationId": "updateZonesv27Zone",
+        "parameters": [
+          {
+            "in": "body",
+            "name": "v27Zone",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27Zone"
+            }
+          },
+          {
+            "description": "Modify the access zone. All input fields are optional, but one or more must be supplied.",
+            "in": "path",
+            "name": "v27ZoneId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Zones"
+        ]
+      }
+    },
+    "/platform/27/snapshot/snapshots": {
+      "delete": {
+        "description": "Delete all or matching snapshots.",
+        "operationId": "deleteSnapshotv27SnapshotSnapshots",
+        "parameters": [
+          {
+            "description": "Only delete snapshots created by this schedule.",
+            "in": "query",
+            "name": "schedule",
+            "type": "string"
+          },
+          {
+            "description": "Only delete snapshots matching this type.",
+            "enum": [
+              "all",
+              "alias",
+              "real"
+            ],
+            "in": "query",
+            "name": "type",
+            "type": "string"
+          },
+          {
+            "description": "Access zone for the snapshot operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "get": {
+        "description": "List all or matching snapshots.",
+        "operationId": "listSnapshotv27SnapshotSnapshots",
+        "parameters": [
+          {
+            "description": "The direction of the sort.",
+            "enum": [
+              "ASC",
+              "DESC"
+            ],
+            "in": "query",
+            "minLength": 0,
+            "name": "dir",
+            "type": "string"
+          },
+          {
+            "description": "Return no more than this many results at once (see resume).",
+            "in": "query",
+            "maximum": 4294967295,
+            "minimum": 1,
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Continue returning results from previous call using this token (token should come from the previous call, resume cannot be used with other options).",
+            "in": "query",
+            "maxLength": 8192,
+            "minLength": 0,
+            "name": "resume",
+            "type": "string"
+          },
+          {
+            "description": "Only list snapshots created by this schedule.",
+            "in": "query",
+            "name": "schedule",
+            "type": "string"
+          },
+          {
+            "description": "The field that will be used for sorting.  Choices are id, name, path, created, expires, size, has_locks, schedule, alias_target, alias_target_name, pct_filesystem, pct_reserve, and state.  Default is id.",
+            "in": "query",
+            "name": "sort",
+            "type": "string"
+          },
+          {
+            "description": "Only list snapshots matching this state.",
+            "enum": [
+              "all",
+              "active",
+              "deleting"
+            ],
+            "in": "query",
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "description": "Only list snapshots matching this type.",
+            "enum": [
+              "all",
+              "alias",
+              "real"
+            ],
+            "in": "query",
+            "name": "type",
+            "type": "string"
+          },
+          {
+            "description": "Access zone for the snapshot operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List all or matching snapshots.",
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotSnapshotsExtended"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "post": {
+        "description": "Create a new snapshot.",
+        "operationId": "createSnapshotv27SnapshotSnapshot",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "v27SnapshotSnapshot",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotSnapshotCreateParams"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Create a new snapshot.",
+            "schema": {
+              "$ref": "#/definitions/v27CreateSnapshotSnapshotResponse"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      }
+    },
+    "/platform/27/snapshot/snapshots/{v27SnapshotSnapshotId}": {
+      "delete": {
+        "description": "Delete the snapshot. Deleted snapshots will be placed into a deleting state until the system can reclaim the space used by the snapshot.",
+        "operationId": "deleteSnapshotv27SnapshotSnapshot",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Delete the snapshot. Deleted snapshots will be placed into a deleting state until the system can reclaim the space used by the snapshot.",
+            "in": "path",
+            "name": "v27SnapshotSnapshotId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "get": {
+        "description": "Retrieve snapshot information.",
+        "operationId": "getSnapshotv27SnapshotSnapshot",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Retrieve snapshot information.",
+            "in": "path",
+            "name": "v27SnapshotSnapshotId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve snapshot information.",
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotSnapshots"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "put": {
+        "description": "Modify snapshot. All input fields are optional, but one or more must be supplied.",
+        "operationId": "updateSnapshotv27SnapshotSnapshot",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "v27SnapshotSnapshot",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotSnapshot"
+            }
+          },
+          {
+            "description": "Modify snapshot. All input fields are optional, but one or more must be supplied.",
+            "in": "path",
+            "name": "v27SnapshotSnapshotId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      }
+    },
+    "/platform/27/snapshot/schedules": {
+      "delete": {
+        "description": "Delete all snapshot schedules.",
+        "operationId": "deleteSnapshotv27SnapshotSchedules",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot schedule operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "get": {
+        "description": "List all or matching schedules.",
+        "operationId": "listSnapshotv27SnapshotSchedules",
+        "parameters": [
+          {
+            "description": "The direction of the sort.",
+            "enum": [
+              "ASC",
+              "DESC"
+            ],
+            "in": "query",
+            "minLength": 0,
+            "name": "dir",
+            "type": "string"
+          },
+          {
+            "description": "Return no more than this many results at once (see resume).",
+            "in": "query",
+            "maximum": 4294967295,
+            "minimum": 1,
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Continue returning results from previous call using this token (token should come from the previous call, resume cannot be used with other options).",
+            "in": "query",
+            "maxLength": 8192,
+            "minLength": 0,
+            "name": "resume",
+            "type": "string"
+          },
+          {
+            "description": "The field that will be used for sorting.  Choices are id, name, path, pattern, schedule, duration, alias, next_run, and next_snapshot.  Default is id.",
+            "in": "query",
+            "name": "sort",
+            "type": "string"
+          },
+          {
+            "description": "Access zone for the snapshot schedule operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List all or matching schedules.",
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotSchedulesExtended"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "post": {
+        "description": "Create a new schedule.",
+        "operationId": "createSnapshotv27SnapshotSchedule",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot schedule operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "v27SnapshotSchedule",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotScheduleCreateParams"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Create a new schedule.",
+            "schema": {
+              "$ref": "#/definitions/v27CreateSnapshotScheduleResponse"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      }
+    },
+    "/platform/27/snapshot/schedules/{v27SnapshotScheduleId}": {
+      "delete": {
+        "description": "Delete the schedule. This does not affect already created snapshots.",
+        "operationId": "deleteSnapshotv27SnapshotSchedule",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot schedule operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Delete the schedule. This does not affect already created snapshots.",
+            "in": "path",
+            "name": "v27SnapshotScheduleId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "get": {
+        "description": "Retrieve the schedule.",
+        "operationId": "getSnapshotv27SnapshotSchedule",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot schedule operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Retrieve the schedule.",
+            "in": "path",
+            "name": "v27SnapshotScheduleId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve the schedule.",
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotSchedules"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "put": {
+        "description": "Modify the schedule. All input fields are optional, but one or more must be supplied.",
+        "operationId": "updateSnapshotv27SnapshotSchedule",
+        "parameters": [
+          {
+            "description": "Access zone for the snapshot schedule operation.",
+            "in": "query",
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "v27SnapshotSchedule",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotSchedule"
+            }
+          },
+          {
+            "description": "Modify the schedule. All input fields are optional, but one or more must be supplied.",
+            "in": "path",
+            "name": "v27SnapshotScheduleId",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      }
+    },
+    "/platform/27/snapshot/writable": {
+      "delete": {
+        "description": "Delete all or matching writable snapshots.",
+        "operationId": "deleteSnapshotv27SnapshotWritable",
+        "parameters": [
+          {
+            "description": "Specifies which access zone to use.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "get": {
+        "description": "List all or matching writable snapshots.",
+        "operationId": "listSnapshotv27SnapshotWritable",
+        "parameters": [
+          {
+            "description": "The direction of the sort.",
+            "enum": [
+              "ASC",
+              "DESC"
+            ],
+            "in": "query",
+            "minLength": 0,
+            "name": "dir",
+            "type": "string"
+          },
+          {
+            "description": "Return no more than this many results at once (see resume).",
+            "in": "query",
+            "maximum": 4294967295,
+            "minimum": 1,
+            "name": "limit",
+            "type": "integer"
+          },
+          {
+            "description": "Continue returning results from previous call using this token (token should come from the previous call, resume cannot be used with other options).",
+            "in": "query",
+            "maxLength": 8192,
+            "minLength": 0,
+            "name": "resume",
+            "type": "string"
+          },
+          {
+            "description": "The field that will be used for sorting.  Choices are path, src name, src path, created, size and state. Default is created.",
+            "in": "query",
+            "name": "sort",
+            "type": "string"
+          },
+          {
+            "description": "Only list writable snapshots matching this state.",
+            "enum": [
+              "all",
+              "active",
+              "deleting"
+            ],
+            "in": "query",
+            "name": "state",
+            "type": "string"
+          },
+          {
+            "description": "Specifies which access zone to use.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List all or matching writable snapshots.",
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotWritableExtended"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "post": {
+        "description": "Create a new writable snapshot.",
+        "operationId": "createSnapshotv27SnapshotWritableItem",
+        "parameters": [
+          {
+            "description": "Specifies which access zone to use.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "in": "body",
+            "name": "v27SnapshotWritableItem",
+            "required": true,
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotWritableItem"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Create a new writable snapshot.",
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotWritableWritableItem"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      }
+    },
+    "/platform/27/snapshot/writable/{v27SnapshotWritableWspath}": {
+      "delete": {
+        "description": "Delete the writable snapshot. Deleted writable snapshots will be placed into a deleting state until the system can reclaim the space used by the writable snapshot.",
+        "operationId": "deleteSnapshotv27SnapshotWritableWspath",
+        "parameters": [
+          {
+            "description": "Specifies which access zone to use.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Delete the writable snapshot. Deleted writable snapshots will be placed into a deleting state until the system can reclaim the space used by the writable snapshot.",
+            "in": "path",
+            "name": "v27SnapshotWritableWspath",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Success."
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
+        ]
+      },
+      "get": {
+        "description": "Retrieve writable snapshot information.",
+        "operationId": "getSnapshotv27SnapshotWritableWspath",
+        "parameters": [
+          {
+            "description": "Specifies which access zone to use.",
+            "in": "query",
+            "maxLength": 255,
+            "minLength": 0,
+            "name": "zone",
+            "type": "string"
+          },
+          {
+            "description": "Retrieve writable snapshot information.",
+            "in": "path",
+            "name": "v27SnapshotWritableWspath",
+            "required": true,
+            "type": "string"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Retrieve writable snapshot information.",
+            "schema": {
+              "$ref": "#/definitions/v27SnapshotWritable"
+            }
+          },
+          "default": {
+            "description": "Unexpected error",
+            "schema": {
+              "$ref": "#/definitions/Error"
+            }
+          }
+        },
+        "tags": [
+          "Snapshot"
         ]
       }
     }
