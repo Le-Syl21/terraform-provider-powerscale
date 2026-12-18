@@ -94614,6 +94614,7 @@
       "properties": {
         "account_id": {
           "description": "(S3 only) The user id of the S3 account",
+          "format": "string-or-integer",
           "type": "string"
         },
         "account_username": {
@@ -94756,6 +94757,7 @@
       "properties": {
         "account_id": {
           "description": "(S3 only) The user id of the S3 account",
+          "format": "string-or-integer",
           "type": "string"
         },
         "account_username": {
@@ -94886,6 +94888,7 @@
       "properties": {
         "account_id": {
           "description": "(S3 only) The user id of the S3 account",
+          "format": "string-or-integer",
           "type": "string"
         },
         "account_username": {
