@@ -26,10 +26,14 @@ import (
 
 	"github.com/bytedance/mockey"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 )
 
 var snapMocker *mockey.Mocker
 var createSnapMocker *mockey.Mocker
+
+// snapshotExpires is the expiry recorded by one step of TestAccSnapshotResourceA, compared by the next one
+var snapshotExpires string
 
 func TestAccSnapshotResourceA(t *testing.T) {
 	var snapshotResourceName = "powerscale_snapshot.test"
@@ -53,12 +57,40 @@ func TestAccSnapshotResourceA(t *testing.T) {
 					resource.TestCheckResourceAttr(snapshotResourceName, "path", "/ifs/tfacc_file_system_test"),
 					resource.TestCheckResourceAttr(snapshotResourceName, "set_expires", "1 Day"),
 					resource.TestCheckResourceAttr(snapshotResourceName, "name", "tfacc_snapshot_1"),
+					resource.TestCheckResourceAttrWith(snapshotResourceName, "expires", func(value string) error {
+						snapshotExpires = value
+						return nil
+					}),
 				),
 			},
-			// Update to error state
+			// Rename only: the expiry set by the previous step does not move
 			{
-				Config:      ProviderConfig + SnapshotResourceConfigUpdateErrorPathModify,
-				ExpectError: regexp.MustCompile(".*Path variable is not able to be updated after creation*."),
+				Config: ProviderConfig + SnapshotResourceConfigRename,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(snapshotResourceName, "name", "tfacc_snapshot_2"),
+					resource.TestCheckResourceAttrWith(snapshotResourceName, "expires", func(value string) error {
+						if value != snapshotExpires {
+							return fmt.Errorf("renaming moved the expiry from %s to %s", snapshotExpires, value)
+						}
+						return nil
+					}),
+				),
+			},
+			// Import: set_expires is relative to the apply that set it, so it cannot be read back (null)
+			{
+				ResourceName:            snapshotResourceName,
+				ImportState:             true,
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"set_expires"},
+			},
+			// Changing the path takes a new snapshot
+			{
+				Config:             ProviderConfig + SnapshotResourceConfigUpdateErrorPathModify,
+				PlanOnly:           true,
+				ExpectNonEmptyPlan: true,
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{plancheck.ExpectResourceAction(snapshotResourceName, plancheck.ResourceActionReplace)},
+				},
 			},
 			// Delete testing automatically occurs in TestCase
 		},
@@ -177,10 +209,19 @@ resource "powerscale_snapshot" "test" {
 }
 `
 
-var SnapshotResourceConfigUpdateErrorPathModify = `
+var SnapshotResourceConfigRename = FileSystemResourceConfigCommon + `
+resource "powerscale_snapshot" "test" {
+  path = "/ifs/tfacc_file_system_test"
+  name = "tfacc_snapshot_2"
+  set_expires = "1 Day"
+  depends_on = [powerscale_filesystem.file_system_test]
+}
+`
+
+var SnapshotResourceConfigUpdateErrorPathModify = FileSystemResourceConfigCommon + `
 resource "powerscale_snapshot" "test" {
   path = "/ifs/tfacc_file_system_test/shouldnt/update"
-  name = "tfacc_snapshot_1"
+  name = "tfacc_snapshot_2"
   set_expires = "1 Day"
 }
 `
