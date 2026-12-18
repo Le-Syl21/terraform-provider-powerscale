@@ -34,6 +34,10 @@ type SnapRevertParamsModel struct {
 	AllowDup types.Bool  `tfsdk:"allow_dup"`
 	SnapID   types.Int32 `tfsdk:"snapshot_id"`
 	JobID    types.Int32 `tfsdk:"job_id"`
+	// DomainRoot is the root of the SnapRevert domain the revert needs (the snapshot path)
+	DomainRoot types.String `tfsdk:"domain_root"`
+	// DomainCreated tells whether this resource created that domain (and removes it on destroy)
+	DomainCreated types.Bool `tfsdk:"domain_created"`
 }
 
 // CopyParamsModel represents the copy parameters model.

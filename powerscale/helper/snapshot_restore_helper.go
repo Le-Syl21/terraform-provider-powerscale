@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/models"
@@ -72,112 +73,46 @@ func CopyFile(ctx context.Context, client *client.Client, fileParams models.File
 	return response, err
 }
 
+// cloneSource returns the live path OneFS expects as the source of a clone from a snapshot: it reads the file from the
+// named snapshot itself, so a path inside that snapshot (the form Dell's example shows) would be looked up twice
+// ("/.snapshot/<name>/.snapshot/<name>/..." not found).
+func cloneSource(source, snapshotName string) string {
+	for _, root := range []string{"/namespace/ifs/", "/ifs/", "ifs/"} {
+		prefix := root + ".snapshot/" + snapshotName + "/"
+		if strings.HasPrefix(source, prefix) {
+			return root + strings.TrimPrefix(source, prefix)
+		}
+	}
+	return source
+}
+
 // CloneFile clones a file from the source to the destination.
 func CloneFile(ctx context.Context, client *client.Client, snapshotName string, cloneParams models.CloneParamsModel) (*powerscale.CopyErrors, error) {
 	clonePayload := client.PscaleOpenAPIClient.NamespaceApi.CopyFile(ctx, cloneParams.Destination.ValueString())
 	clonePayload = clonePayload.Overwrite(cloneParams.Overwrite.ValueBool())
 	clonePayload = clonePayload.Clone(true)
-	clonePayload = clonePayload.XIsiIfsCopySource(cloneParams.Source.ValueString())
+	clonePayload = clonePayload.XIsiIfsCopySource(cloneSource(cloneParams.Source.ValueString(), snapshotName))
 	clonePayload = clonePayload.Snapshot(snapshotName)
 	response, _, err := clonePayload.Execute()
 	return response, err
 }
 
 // ManageSnapshotRestore manages the snapshot restore.
-func ManageSnapshotRestore(ctx context.Context, client *client.Client, plan models.SnapshotRestoreModel) (state models.SnapshotRestoreModel, resp diag.Diagnostics) {
+// ManageSnapshotRestore runs the restore described by plan. prior is the state of the resource before an update (nil
+// at creation): it tells whether the SnapRevert domain in place was created by this resource.
+func ManageSnapshotRestore(ctx context.Context, client *client.Client, plan models.SnapshotRestoreModel, prior *models.SnapshotRestoreModel) (state models.SnapshotRestoreModel, resp diag.Diagnostics) {
 	state = plan
 
 	// Check if snaprevert params are provided
 	if !plan.SnapRevertParams.IsNull() {
-		var snapRevert models.SnapRevertParamsModel
-
-		diag := plan.SnapRevertParams.As(ctx, &snapRevert, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})
-		if diag.HasError() {
-			return state, diag
+		snapRevert, diags := snapRevertRun(ctx, client, plan, prior)
+		if diags.HasError() {
+			return state, diags
 		}
-
-		// Get Snapshot details if ID is provided
-		response, err := GetSpecificSnapshot(ctx, client, snapRevert.SnapID.String())
-		if err != nil {
-			errStr := constants.ReadSnapshotErrorMessage + "with error: "
-			message := GetErrorString(err, errStr)
-			resp.AddError(
-				fmt.Sprintf("Error getting the snapshot with id %v", snapRevert.SnapID.String()),
-				message,
-			)
-			return state, resp
+		snapRevertObject, diags := types.ObjectValueFrom(ctx, snapRevertAttrTypes, snapRevert)
+		if diags.HasError() {
+			return state, diags
 		}
-
-		// Populate the payload for creating snaprevert domain
-		payload := powerscale.V10JobJob{
-			Type:     "DomainMark",
-			AllowDup: snapRevert.AllowDup.ValueBoolPointer(),
-			DomainmarkParams: &powerscale.V1JobJobDomainmarkParams{
-				Type: "SnapRevert",
-				Root: response.Path,
-			},
-		}
-		createResponse, err := CreateSnapshotRestoreJob(ctx, client, payload)
-		if err != nil {
-			errStr := constants.CreateSnapshotRestoreJobErrorMsg + "with error: "
-			message := GetErrorString(err, errStr)
-			resp.AddError(
-				"Error creating job for snaprevert domain",
-				message,
-			)
-			return state, resp
-		}
-		strID := strconv.Itoa(int(createResponse.Id))
-		jobResponse, err := GetSnapshotRestoreJob(ctx, client, strID)
-		if err != nil {
-			errStr := constants.ReadSnapshotRestoreJobErrorMsg + "with error: "
-			message := GetErrorString(err, errStr)
-			resp.AddError(
-				"Error getting job",
-				message,
-			)
-			return state, resp
-		}
-		jobResponse, diag = CheckJobStatus(ctx, client, strID, jobResponse)
-		if diag.HasError() {
-			return state, diag
-		}
-		tflog.Info(ctx, fmt.Sprintf("SnapRevert domain job status: %v", jobResponse.State))
-		// Populate the payload for creating snaprevert job
-		payload = powerscale.V10JobJob{
-			Type:     "SnapRevert",
-			AllowDup: snapRevert.AllowDup.ValueBoolPointer(),
-			SnaprevertParams: &powerscale.V1JobJobSnaprevertParams{
-				Snapid: snapRevert.SnapID.ValueInt32(),
-			},
-		}
-
-		createResponse, err = CreateSnapshotRestoreJob(ctx, client, payload)
-		if err != nil {
-			errStr := constants.CreateSnapshotRestoreJobErrorMsg + "with error: "
-			message := GetErrorString(err, errStr)
-			resp.AddError(
-				"Error creating job for snaprevert",
-				message,
-			)
-			return state, resp
-		}
-
-		snapRevertType := map[string]attr.Type{
-			"allow_dup":   types.BoolType,
-			"snapshot_id": types.Int32Type,
-			"job_id":      types.Int32Type,
-		}
-
-		snapRevertMap := make(map[string]attr.Value)
-		if snapRevert.AllowDup.IsNull() {
-			snapRevertMap["allow_dup"] = types.BoolNull()
-		} else {
-			snapRevertMap["allow_dup"] = types.BoolValue(snapRevert.AllowDup.ValueBool())
-		}
-		snapRevertMap["snapshot_id"] = types.Int32Value(snapRevert.SnapID.ValueInt32())
-		snapRevertMap["job_id"] = types.Int32Value(createResponse.Id)
-		snapRevertObject, _ := types.ObjectValue(snapRevertType, snapRevertMap)
 		state.SnapRevertParams = snapRevertObject
 	} else if !plan.CopyParams.IsNull() {
 		var copyParams models.CopyParamsModel
@@ -272,90 +207,215 @@ func ManageSnapshotRestore(ctx context.Context, client *client.Client, plan mode
 	return state, nil
 }
 
-// CheckJobStatus checks the job status.
-func CheckJobStatus(ctx context.Context, client *client.Client, jobID string, response *powerscale.V10JobJobExtended) (res *powerscale.V10JobJobExtended, resp diag.Diagnostics) {
-	var err error
-	for !(response.State == "succeeded" || response.State == "failed") {
-		time.Sleep(time.Second)
-		response, err = GetSnapshotRestoreJob(ctx, client, jobID)
-		if err != nil {
-			errStr := constants.ReadSnapshotRestoreJobErrorMsg + "with error: "
-			message := GetErrorString(err, errStr)
-			resp.AddError(
-				"Error getting job",
-				message,
-			)
-			return nil, resp
-		}
-	}
-	return response, nil
+// snapRevertAttrTypes are the attribute types of snaprevert_params.
+var snapRevertAttrTypes = map[string]attr.Type{
+	"allow_dup":      types.BoolType,
+	"snapshot_id":    types.Int32Type,
+	"job_id":         types.Int32Type,
+	"domain_root":    types.StringType,
+	"domain_created": types.BoolType,
 }
 
-// DeleteSnaprevertDomain deletes the snaprevert domain.
+// jobPollInterval is the pause between two reads of a running job, or two attempts at starting one while another
+// job of the same type runs (OneFS runs one job of a type at a time unless allow_dup is set).
+var jobPollInterval = 5 * time.Second
+
+// snapRevertRun reverts the snapshot: it makes sure a SnapRevert domain covers the snapshot root (the DomainMark job,
+// which OneFS needs before a SnapRevert job), then runs the SnapRevert job to its end.
+func snapRevertRun(ctx context.Context, client *client.Client, plan models.SnapshotRestoreModel, prior *models.SnapshotRestoreModel) (snapRevert models.SnapRevertParamsModel, resp diag.Diagnostics) {
+	resp.Append(plan.SnapRevertParams.As(ctx, &snapRevert, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})...)
+	if resp.HasError() {
+		return snapRevert, resp
+	}
+	var before models.SnapRevertParamsModel
+	if prior != nil && !prior.SnapRevertParams.IsNull() {
+		resp.Append(prior.SnapRevertParams.As(ctx, &before, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})...)
+		if resp.HasError() {
+			return snapRevert, resp
+		}
+	}
+
+	snapshot, err := GetSpecificSnapshot(ctx, client, snapRevert.SnapID.String())
+	if err != nil {
+		resp.AddError(fmt.Sprintf("Error getting the snapshot with id %v", snapRevert.SnapID.String()),
+			GetErrorString(err, constants.ReadSnapshotErrorMessage+" with error: "))
+		return snapRevert, resp
+	}
+	root := snapshot.Path
+
+	created, err := markSnapRevertDomain(ctx, client, root, snapRevert.AllowDup.ValueBoolPointer())
+	if err != nil {
+		resp.AddError("Error creating the SnapRevert domain", err.Error())
+		return snapRevert, resp
+	}
+	// a domain this resource created earlier on the same root stays its own
+	if !created && before.DomainRoot.ValueString() == root && before.DomainCreated.ValueBool() {
+		created = true
+	}
+
+	jobID, err := runJob(ctx, client, powerscale.V10JobJob{
+		Type:     "SnapRevert",
+		AllowDup: snapRevert.AllowDup.ValueBoolPointer(),
+		SnaprevertParams: &powerscale.V1JobJobSnaprevertParams{
+			Snapid: snapRevert.SnapID.ValueInt32(),
+		},
+	})
+	if err != nil {
+		resp.AddError("Error reverting the snapshot", err.Error())
+		if created {
+			resp.AddWarning("SnapRevert domain left in place",
+				fmt.Sprintf("The SnapRevert domain created on %s for this restore is not removed.", root))
+		}
+		return snapRevert, resp
+	}
+
+	// the restore moved to another root: remove the domain it had created on the former one
+	if before.DomainCreated.ValueBool() && before.DomainRoot.ValueString() != "" && before.DomainRoot.ValueString() != root {
+		if err := deleteSnapRevertDomain(ctx, client, before.DomainRoot.ValueString()); err != nil {
+			resp.AddWarning("Former SnapRevert domain not removed",
+				fmt.Sprintf("The SnapRevert domain this resource created on %s could not be removed: %s", before.DomainRoot.ValueString(), err))
+		}
+	}
+
+	snapRevert.JobID = types.Int32Value(jobID)
+	snapRevert.DomainRoot = types.StringValue(root)
+	snapRevert.DomainCreated = types.BoolValue(created)
+	return snapRevert, resp
+}
+
+// markSnapRevertDomain creates a SnapRevert domain on root and reports whether it did; an existing domain is kept as
+// it is (created is false), so that destroying the restore never removes a domain it did not make.
+func markSnapRevertDomain(ctx context.Context, client *client.Client, root string, allowDup *bool) (created bool, err error) {
+	_, err = runJob(ctx, client, powerscale.V10JobJob{
+		Type:     "DomainMark",
+		AllowDup: allowDup,
+		DomainmarkParams: &powerscale.V1JobJobDomainmarkParams{
+			Type: "SnapRevert",
+			Root: root,
+		},
+	})
+	if err == nil {
+		return true, nil
+	}
+	var jobErr *JobFailedError
+	if errors.As(err, &jobErr) && strings.Contains(jobErr.Errors, "domain already exists") {
+		tflog.Info(ctx, fmt.Sprintf("SnapRevert domain already present on %s: %s", root, jobErr.Errors))
+		return false, nil
+	}
+	return false, err
+}
+
+// deleteSnapRevertDomain removes the SnapRevert domain on root.
+func deleteSnapRevertDomain(ctx context.Context, client *client.Client, root string) error {
+	remove := true
+	_, err := runJob(ctx, client, powerscale.V10JobJob{
+		Type: "DomainMark",
+		DomainmarkParams: &powerscale.V1JobJobDomainmarkParams{
+			Delete: &remove,
+			Type:   "SnapRevert",
+			Root:   root,
+		},
+	})
+	return err
+}
+
+// JobFailedError is a job that ended in another state than succeeded; Errors is the error list of its report,
+// the only place OneFS tells why (for example "SyncIQ is disabled in mcp" for a DomainMark job).
+type JobFailedError struct {
+	ID     int32
+	Type   string
+	State  string
+	Errors string
+}
+
+func (e *JobFailedError) Error() string {
+	msg := fmt.Sprintf("%s job %d ended in state %s", e.Type, e.ID, e.State)
+	if e.Errors != "" {
+		msg += ": " + e.Errors
+	}
+	return msg
+}
+
+// runJob starts a job and waits for its end. While another job of the same type runs, OneFS refuses the new one
+// with 409 "already running or queued": the start is retried until the context ends.
+func runJob(ctx context.Context, client *client.Client, payload powerscale.V10JobJob) (int32, error) {
+	var created *powerscale.Createv1JobJobResponse
+	for {
+		var err error
+		created, err = CreateSnapshotRestoreJob(ctx, client, payload)
+		if err == nil {
+			break
+		}
+		message := GetErrorString(err, "")
+		if !strings.Contains(message, "already running or queued") {
+			return 0, fmt.Errorf("could not start the %s job: %s", payload.Type, message)
+		}
+		tflog.Info(ctx, fmt.Sprintf("a %s job is already running, waiting to start ours", payload.Type))
+		if err := sleepCtx(ctx, jobPollInterval); err != nil {
+			return 0, fmt.Errorf("could not start the %s job: %s (%w)", payload.Type, message, err)
+		}
+	}
+	return created.Id, waitJob(ctx, client, created.Id, payload.Type)
+}
+
+// waitJob waits until the job reaches a final state; any other final state than succeeded is a JobFailedError.
+func waitJob(ctx context.Context, client *client.Client, id int32, jobType string) error {
+	strID := strconv.Itoa(int(id))
+	for {
+		job, err := GetSnapshotRestoreJob(ctx, client, strID)
+		if err != nil {
+			return fmt.Errorf("could not read %s job %d: %s", jobType, id, GetErrorString(err, ""))
+		}
+		switch job.State {
+		case "succeeded":
+			return nil
+		case "failed", "cancelled_user", "cancelled_system", "unknown":
+			return &JobFailedError{ID: id, Type: jobType, State: job.State, Errors: jobErrors(ctx, client, id)}
+		}
+		if err := sleepCtx(ctx, jobPollInterval); err != nil {
+			return fmt.Errorf("%s job %d still %s: %w", jobType, id, job.State, err)
+		}
+	}
+}
+
+// jobErrors returns the error list of the job report (empty when there is none or it cannot be read).
+func jobErrors(ctx context.Context, client *client.Client, id int32) string {
+	reports, _, err := client.PscaleOpenAPIClient.JobApi.GetJobv7JobReports(ctx).JobId(id).Key("Error list").Execute()
+	if err != nil || reports == nil {
+		return ""
+	}
+	var list []string
+	for _, report := range reports.Reports {
+		value := strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(report.Value), "["), "]"))
+		if value != "" {
+			list = append(list, value)
+		}
+	}
+	return strings.Join(list, "; ")
+}
+
+func sleepCtx(ctx context.Context, d time.Duration) error {
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
+}
+
+// DeleteSnaprevertDomain removes the SnapRevert domain the restore created, and only that one: a domain that was
+// already there (made by an administrator, a filesystem or another restore) is left in place. It does not need the
+// snapshot anymore.
 func DeleteSnaprevertDomain(ctx context.Context, client *client.Client, state models.SnapshotRestoreModel) (resp diag.Diagnostics) {
 	var snapRevert models.SnapRevertParamsModel
-
-	diag := state.SnapRevertParams.As(ctx, &snapRevert, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})
-	if diag.HasError() {
-		return diag
-	}
-
-	// Get Snapshot details if ID is provided
-	response, err := GetSpecificSnapshot(ctx, client, snapRevert.SnapID.String())
-	if err != nil {
-		errStr := constants.ReadSnapshotErrorMessage + "with error: "
-		message := GetErrorString(err, errStr)
-		resp.AddError(
-			fmt.Sprintf("Error getting the snapshot with id %v", snapRevert.SnapID.String()),
-			message,
-		)
+	resp.Append(state.SnapRevertParams.As(ctx, &snapRevert, basetypes.ObjectAsOptions{UnhandledNullAsEmpty: true, UnhandledUnknownAsEmpty: true})...)
+	if resp.HasError() || !snapRevert.DomainCreated.ValueBool() || snapRevert.DomainRoot.ValueString() == "" {
 		return resp
 	}
-
-	flag := true
-	// Populate the payload for creating snaprevert domain
-	payload := powerscale.V10JobJob{
-		Type:     "DomainMark",
-		AllowDup: snapRevert.AllowDup.ValueBoolPointer(),
-		DomainmarkParams: &powerscale.V1JobJobDomainmarkParams{
-			Delete: &flag,
-			Type:   "SnapRevert",
-			Root:   response.Path,
-		},
+	if err := deleteSnapRevertDomain(ctx, client, snapRevert.DomainRoot.ValueString()); err != nil {
+		resp.AddError("Error while deleting snaprevert domain", err.Error())
 	}
-	createResponse, err := CreateSnapshotRestoreJob(ctx, client, payload)
-	if err != nil {
-		errStr := constants.CreateSnapshotRestoreJobErrorMsg + "with error: "
-		message := GetErrorString(err, errStr)
-		resp.AddError(
-			"Error creating job for deleting snaprevert domain",
-			message,
-		)
-		return resp
-	}
-	strID := strconv.Itoa(int(createResponse.Id))
-	tflog.Info(ctx, fmt.Sprintf("Delete snaprevert domain job id: %v", createResponse.Id))
-	jobResponse, err := GetSnapshotRestoreJob(ctx, client, strID)
-	if err != nil {
-		errStr := constants.ReadSnapshotRestoreJobErrorMsg + "with error: "
-		message := GetErrorString(err, errStr)
-		resp.AddError(
-			"Error getting job",
-			message,
-		)
-		return resp
-	}
-
-	jobResponse, diag = CheckJobStatus(ctx, client, strID, jobResponse)
-	if diag.HasError() {
-		return diag
-	}
-	if jobResponse.State == "failed" {
-		resp.AddError(
-			"Error while deleting snaprevert domain",
-			"Error while deleting snaprevert domain",
-		)
-		return resp
-	}
-	return nil
+	return resp
 }
