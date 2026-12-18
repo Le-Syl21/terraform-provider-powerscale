@@ -23,11 +23,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/models"
 
+	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 )
 
 const (
@@ -49,9 +53,10 @@ const (
 	FilePoolPolicyActionSetCloudPoolPolicyType = "set_cloudpool_policy"
 )
 
-// UpdateFilePoolPolicyResourceState updates resource state.
-func UpdateFilePoolPolicyResourceState(ctx context.Context, policyModel *models.FilePoolPolicyModel, policyResponse *powerscale.V12FilepoolPolicyExtended) {
-	if policyModel.ApplyOrder.IsUnknown() {
+// UpdateFilePoolPolicyResourceState updates resource state with what OneFS holds, actions and file matching
+// pattern included, kept in the shape of the prior model (see alignActions and alignFileMatchPattern).
+func UpdateFilePoolPolicyResourceState(ctx context.Context, policyModel *models.FilePoolPolicyModel, policyResponse *powerscale.V12FilepoolPolicyExtended) error {
+	if policyModel.ApplyOrder.IsUnknown() || policyModel.ApplyOrder.IsNull() {
 		policyModel.ApplyOrder = types.Int64Value(*policyResponse.ApplyOrder)
 	}
 	policyModel.Description = types.StringValue(*policyResponse.Description)
@@ -60,28 +65,23 @@ func UpdateFilePoolPolicyResourceState(ctx context.Context, policyModel *models.
 	policyModel.Name = types.StringValue(*policyResponse.Name)
 	policyModel.State = types.StringValue(*policyResponse.State)
 	policyModel.StateDetails = types.StringValue(*policyResponse.StateDetails)
+	actions, err := parseActionParams(ctx, policyResponse.Actions)
+	if err != nil {
+		return err
+	}
+	policyModel.Actions = alignActions(actions, policyModel.Actions)
+	pattern, err := parseFileMatchPattern(ctx, policyResponse.FileMatchingPattern)
+	if err != nil {
+		return err
+	}
+	policyModel.FileMatchingPattern = alignFileMatchPattern(pattern, policyModel.FileMatchingPattern)
+	return nil
 }
 
 // UpdateFilePoolPolicyImportState updates resource import state.
 func UpdateFilePoolPolicyImportState(ctx context.Context, policyModel *models.FilePoolPolicyModel, policyResponse *powerscale.V12FilepoolPolicyExtended) (err error) {
 	policyModel.ApplyOrder = types.Int64Value(*policyResponse.ApplyOrder)
-	policyModel.Description = types.StringValue(*policyResponse.Description)
-	policyModel.BirthClusterID = types.StringValue(*policyResponse.BirthClusterId)
-	policyModel.ID = types.StringValue(*policyResponse.Id)
-	policyModel.Name = types.StringValue(*policyResponse.Name)
-	policyModel.State = types.StringValue(*policyResponse.State)
-	policyModel.StateDetails = types.StringValue(*policyResponse.StateDetails)
-	actions, err := parseActionParams(ctx, policyResponse.Actions)
-	if err != nil {
-		return
-	}
-	policyModel.Actions = actions
-	pattern, err := parseFileMatchPattern(ctx, policyResponse.FileMatchingPattern)
-	if err != nil {
-		return err
-	}
-	policyModel.FileMatchingPattern = pattern
-	return
+	return UpdateFilePoolPolicyResourceState(ctx, policyModel, policyResponse)
 }
 
 // UpdateFilePoolDefaultPolicyState updates resource state.
@@ -95,14 +95,11 @@ func UpdateFilePoolDefaultPolicyState(ctx context.Context, defaultPolicyModel *m
 	defaultPolicyModel.State = types.StringNull()
 	defaultPolicyModel.StateDetails = types.StringNull()
 
-	if len(defaultPolicyModel.Actions) != 0 {
-		return
-	}
 	actions, err := parseActionParams(ctx, policyResponse.Actions)
 	if err != nil {
 		return
 	}
-	defaultPolicyModel.Actions = actions
+	defaultPolicyModel.Actions = alignActions(actions, defaultPolicyModel.Actions)
 	return
 }
 
@@ -344,10 +341,13 @@ func parseActionParams(ctx context.Context, actionsResponse []powerscale.V1Filep
 			if err = json.Unmarshal(paramBytes, jsonModel); err != nil {
 				return actions, err
 			}
-			cloudPoolPolicyAction := models.V12CloudPolicyArchiveParams{}
-			if err = CopyFields(ctx, jsonModel, &cloudPoolPolicyAction); err == nil {
+			if jsonModel.CloudPolicyActionParams != nil {
+				cloudAction, diags := parseCloudPolicyAction(ctx, jsonModel.CloudPolicyActionParams)
+				if diags.HasError() {
+					return actions, fmt.Errorf("unexpected cloudpool action param: %v", diags)
+				}
 				correctType = true
-				actionModel.CloudPoolPolicyAction = cloudPoolPolicyAction.CloudPolicyActionParams
+				actionModel.CloudPoolPolicyAction = cloudAction
 			}
 		default:
 			return actions, fmt.Errorf("unexpected action type: %s", action.ActionType)
@@ -429,18 +429,14 @@ func buildActionParams(ctx context.Context, actions []models.V1FilepoolDefaultPo
 			if actionBody.ActionParam != nil {
 				return actionsListBody, fmt.Errorf("duplicated action type: %s", FilePoolPolicyActionSetCloudPoolPolicyType)
 			}
-			cloudPoolPolicyAction := models.V12CloudPolicyActionParamsJSONModel{}
-			if err = ReadFromState(ctx, action.CloudPoolPolicyAction, &cloudPoolPolicyAction); err != nil {
-				return
+			if action.CloudPoolPolicyAction == nil {
+				return actionsListBody, fmt.Errorf("cloudpool_policy_action is required for action type %s", FilePoolPolicyActionSetCloudPoolPolicyType)
 			}
-			if action.CloudPoolPolicyAction != nil && action.CloudPoolPolicyAction.Cache != nil {
-				cloudPoolPolicyCacheAction := models.V12CloudPolicyActionCacheParamsJSONModel{}
-				if err = ReadFromState(ctx, action.CloudPoolPolicyAction.Cache, &cloudPoolPolicyCacheAction); err != nil {
-					return
-				}
-				cloudPoolPolicyAction.Cache = &cloudPoolPolicyCacheAction
+			cloudPoolPolicyAction, diags := buildCloudPolicyAction(ctx, action.CloudPoolPolicyAction)
+			if diags.HasError() {
+				return actionsListBody, fmt.Errorf("invalid cloudpool_policy_action: %v", diags)
 			}
-			actionBody.ActionParam = models.V12CloudPolicyArchiveParamsJSONModel{CloudPolicyActionParams: &cloudPoolPolicyAction}
+			actionBody.ActionParam = models.V12CloudPolicyArchiveParamsJSONModel{CloudPolicyActionParams: cloudPoolPolicyAction}
 			actionMap[FilePoolPolicyActionSetCloudPoolPolicyType] = actionBody
 		default:
 			return actionsListBody, fmt.Errorf("unexpected action type: %s", action.ActionType.ValueString())
@@ -541,4 +537,231 @@ func IsPolicyParamInvalid(plan models.FilePoolPolicyModel) error {
 		return fmt.Errorf("file_matching_pattern is required")
 	}
 	return nil
+}
+
+// cloudPolicyCacheAttrTypes are the attribute types of cloudpool_policy_action.cache.
+var cloudPolicyCacheAttrTypes = map[string]attr.Type{
+	"expiration": types.Int64Type,
+	"read_ahead": types.StringType,
+	"type":       types.StringType,
+}
+
+// buildCloudPolicyAction builds the set_cloudpool_policy parameters from the plan, sending only the values it knows.
+func buildCloudPolicyAction(ctx context.Context, action *models.V12CloudPolicyActionParams) (*models.V12CloudPolicyActionParamsJSONModel, diag.Diagnostics) {
+	body := &models.V12CloudPolicyActionParamsJSONModel{
+		Pool:                       KnownStringPointer(action.Pool),
+		ArchiveSnapshotFiles:       KnownBoolPointer(action.ArchiveSnapshotFiles),
+		Compression:                KnownBoolPointer(action.Compression),
+		DataRetention:              KnownInt64Pointer(action.DataRetention),
+		Encryption:                 KnownBoolPointer(action.Encryption),
+		FullBackupRetention:        KnownInt64Pointer(action.FullBackupRetention),
+		IncrementalBackupRetention: KnownInt64Pointer(action.IncrementalBackupRetention),
+		WritebackFrequency:         KnownInt64Pointer(action.WritebackFrequency),
+	}
+	if action.Cache.IsNull() || action.Cache.IsUnknown() {
+		return body, nil
+	}
+	var cache models.V12CloudPolicyActionCacheParams
+	if diags := action.Cache.As(ctx, &cache, basetypes.ObjectAsOptions{UnhandledUnknownAsEmpty: true}); diags.HasError() {
+		return nil, diags
+	}
+	cacheBody := &models.V12CloudPolicyActionCacheParamsJSONModel{
+		Expiration: KnownInt64Pointer(cache.Expiration),
+		ReadAhead:  KnownStringPointer(cache.ReadAhead),
+		Type:       KnownStringPointer(cache.Type),
+	}
+	if cacheBody.Expiration != nil || cacheBody.ReadAhead != nil || cacheBody.Type != nil {
+		body.Cache = cacheBody
+	}
+	return body, nil
+}
+
+// parseCloudPolicyAction maps the set_cloudpool_policy parameters OneFS returns to the Terraform model.
+func parseCloudPolicyAction(ctx context.Context, params *models.V12CloudPolicyActionParamsJSONModel) (*models.V12CloudPolicyActionParams, diag.Diagnostics) {
+	action := &models.V12CloudPolicyActionParams{
+		Pool:                       types.StringPointerValue(params.Pool),
+		ArchiveSnapshotFiles:       types.BoolPointerValue(params.ArchiveSnapshotFiles),
+		Compression:                types.BoolPointerValue(params.Compression),
+		DataRetention:              types.Int64PointerValue(params.DataRetention),
+		Encryption:                 types.BoolPointerValue(params.Encryption),
+		FullBackupRetention:        types.Int64PointerValue(params.FullBackupRetention),
+		IncrementalBackupRetention: types.Int64PointerValue(params.IncrementalBackupRetention),
+		WritebackFrequency:         types.Int64PointerValue(params.WritebackFrequency),
+		Cache:                      types.ObjectNull(cloudPolicyCacheAttrTypes),
+	}
+	if params.Cache == nil {
+		return action, nil
+	}
+	cache, diags := types.ObjectValueFrom(ctx, cloudPolicyCacheAttrTypes, models.V12CloudPolicyActionCacheParams{
+		Expiration: types.Int64PointerValue(params.Cache.Expiration),
+		ReadAhead:  types.StringPointerValue(params.Cache.ReadAhead),
+		Type:       types.StringPointerValue(params.Cache.Type),
+	})
+	action.Cache = cache
+	return action, diags
+}
+
+// alignActions orders the actions OneFS returns like the prior ones (OneFS keeps its own order). With a prior
+// list, only the action types it manages are kept: the default policy always holds every action type, and a
+// configuration may manage only some of them. Without one (import), every action OneFS returns is kept.
+func alignActions(read, prior []models.V1FilepoolDefaultPolicyAction) []models.V1FilepoolDefaultPolicyAction {
+	if prior == nil && len(read) == 0 {
+		return nil
+	}
+	if prior == nil {
+		return read
+	}
+	byType := make(map[string]models.V1FilepoolDefaultPolicyAction, len(read))
+	for _, a := range read {
+		byType[a.ActionType.ValueString()] = a
+	}
+	out := make([]models.V1FilepoolDefaultPolicyAction, 0, len(read))
+	for _, p := range prior {
+		if a, ok := byType[p.ActionType.ValueString()]; ok {
+			out = append(out, a)
+			delete(byType, p.ActionType.ValueString())
+		}
+	}
+	return out
+}
+
+// alignFileMatchPattern keeps the criteria OneFS returns in the shape and order the prior model wrote them: OneFS
+// reorders criteria (and groups of criteria), stores a path relative to /ifs ("/ifs/data" comes back as "data")
+// and fills in case_sensitive, begins_with and the other flags. A flag the prior model leaves out stays null while
+// OneFS holds its default (false or empty). Criteria are matched on their content, not their position.
+func alignFileMatchPattern(read, prior *models.V1FilepoolPolicyFileMatchingPattern) *models.V1FilepoolPolicyFileMatchingPattern {
+	if read == nil {
+		return nil
+	}
+	var priorGroups []models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItem
+	if prior != nil {
+		priorGroups = prior.OrCriteria
+	}
+	used := make([]bool, len(read.OrCriteria))
+	groups := make([]models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItem, 0, len(read.OrCriteria))
+	for _, pg := range priorGroups {
+		for i, rg := range read.OrCriteria {
+			if !used[i] && sameCriteria(rg.AndCriteria, pg.AndCriteria) {
+				used[i] = true
+				groups = append(groups, models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItem{AndCriteria: alignAndCriteria(rg.AndCriteria, pg.AndCriteria)})
+				break
+			}
+		}
+	}
+	for i, rg := range read.OrCriteria {
+		if !used[i] {
+			groups = append(groups, models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItem{AndCriteria: alignAndCriteria(rg.AndCriteria, nil)})
+		}
+	}
+	return &models.V1FilepoolPolicyFileMatchingPattern{OrCriteria: groups}
+}
+
+// criterionMatches reports whether a criterion OneFS returns is the one the prior model wrote: same type and value
+// (a path compared relative to /ifs), and the same field, operator and units where the prior model sets them.
+func criterionMatches(read, prior models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItemAndCriteriaItem) bool {
+	if read.Type.ValueString() != prior.Type.ValueString() {
+		return false
+	}
+	rv, pv := read.Value.ValueString(), prior.Value.ValueString()
+	if read.Type.ValueString() == "path" {
+		rv, pv = ifsRelative(rv), ifsRelative(pv)
+	}
+	if rv != pv {
+		return false
+	}
+	for _, f := range [][2]types.String{{read.Field, prior.Field}, {read.Operator, prior.Operator}, {read.Units, prior.Units}} {
+		if !f[1].IsNull() && f[0].ValueString() != f[1].ValueString() {
+			return false
+		}
+	}
+	return true
+}
+
+// sameCriteria reports whether a group OneFS returns holds the criteria of a prior group, in any order.
+func sameCriteria(read, prior []models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItemAndCriteriaItem) bool {
+	if len(read) != len(prior) {
+		return false
+	}
+	used := make([]bool, len(read))
+	for _, p := range prior {
+		found := false
+		for i, r := range read {
+			if !used[i] && criterionMatches(r, p) {
+				used[i], found = true, true
+				break
+			}
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+// alignAndCriteria orders the criteria OneFS returns like the prior ones and keeps each in its prior shape.
+func alignAndCriteria(read, prior []models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItemAndCriteriaItem) []models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItemAndCriteriaItem {
+	used := make([]bool, len(read))
+	out := make([]models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItemAndCriteriaItem, 0, len(read))
+	for j := range prior {
+		for i := range read {
+			if !used[i] && criterionMatches(read[i], prior[j]) {
+				used[i] = true
+				c := read[i]
+				alignCriterion(&c, &prior[j])
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	for i := range read {
+		if !used[i] {
+			c := read[i]
+			alignCriterion(&c, nil)
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func alignCriterion(c, prior *models.V1FilepoolPolicyFileMatchingPatternOrCriteriaItemAndCriteriaItem) {
+	if c.Type.ValueString() == "path" && !c.Value.IsNull() {
+		value := c.Value.ValueString()
+		switch {
+		case prior != nil && !prior.Value.IsNull() && ifsRelative(prior.Value.ValueString()) == ifsRelative(value):
+			c.Value = prior.Value
+		case !strings.HasPrefix(value, "/"):
+			c.Value = types.StringValue("/ifs/" + value)
+		}
+	}
+	if prior != nil {
+		// a flag the configuration leaves out is not managed: OneFS fills in its own default per criterion type
+		for _, f := range []struct{ v, p *types.Bool }{{&c.AttributeExists, &prior.AttributeExists},
+			{&c.BeginsWith, &prior.BeginsWith}, {&c.CaseSensitive, &prior.CaseSensitive}, {&c.UseRelativeTime, &prior.UseRelativeTime}} {
+			if f.p.IsNull() {
+				*f.v = types.BoolNull()
+			}
+		}
+		for _, f := range []struct{ v, p *types.String }{{&c.Field, &prior.Field}, {&c.Operator, &prior.Operator}, {&c.Units, &prior.Units}} {
+			if f.p.IsNull() {
+				*f.v = types.StringNull()
+			}
+		}
+		return
+	}
+	// import: only the defaults OneFS fills in (false, empty) are left out
+	for _, v := range []*types.Bool{&c.AttributeExists, &c.BeginsWith, &c.CaseSensitive, &c.UseRelativeTime} {
+		if !v.IsNull() && !v.ValueBool() {
+			*v = types.BoolNull()
+		}
+	}
+	for _, v := range []*types.String{&c.Field, &c.Operator, &c.Units} {
+		if !v.IsNull() && v.ValueString() == "" {
+			*v = types.StringNull()
+		}
+	}
+}
+
+// ifsRelative returns a file pool path the way OneFS stores it, relative to /ifs.
+func ifsRelative(path string) string {
+	return strings.TrimPrefix(strings.TrimPrefix(path, "/ifs"), "/")
 }

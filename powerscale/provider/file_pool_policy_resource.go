@@ -412,7 +412,11 @@ func (r *FilePoolPolicyResource) Create(ctx context.Context, req resource.Create
 			}
 			return
 		}
-		helper.UpdateFilePoolPolicyResourceState(ctx, &plan, policyResponse)
+		if err := helper.UpdateFilePoolPolicyResourceState(ctx, &plan, policyResponse); err != nil {
+			resp.Diagnostics.AddError("Error reading File Pool Policy Resource",
+				fmt.Sprintf("Error parsing File Pool Policy resource state: %s", err.Error()))
+			return
+		}
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
@@ -451,7 +455,11 @@ func (r *FilePoolPolicyResource) Read(ctx context.Context, req resource.ReadRequ
 			return
 		}
 		// parse response to state model
-		helper.UpdateFilePoolPolicyResourceState(ctx, &state, policyResponse)
+		if err := helper.UpdateFilePoolPolicyResourceState(ctx, &state, policyResponse); err != nil {
+			resp.Diagnostics.AddError("Error reading File Pool Policy Resource",
+				fmt.Sprintf("Error parsing File Pool Policy resource state: %s", err.Error()))
+			return
+		}
 	}
 
 	// Save updated data into Terraform state
@@ -515,7 +523,11 @@ func (r *FilePoolPolicyResource) Update(ctx context.Context, req resource.Update
 			)
 			return
 		}
-		helper.UpdateFilePoolPolicyResourceState(ctx, &plan, policyResponse)
+		if err := helper.UpdateFilePoolPolicyResourceState(ctx, &plan, policyResponse); err != nil {
+			resp.Diagnostics.AddError("Error reading File Pool Policy Resource",
+				fmt.Sprintf("Error parsing File Pool Policy resource state: %s", err.Error()))
+			return
+		}
 	}
 
 	// Save updated data into Terraform state
