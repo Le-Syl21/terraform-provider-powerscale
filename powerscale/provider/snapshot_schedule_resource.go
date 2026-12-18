@@ -22,6 +22,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/helper"
@@ -31,7 +32,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
@@ -67,6 +70,13 @@ func (r *SnapshotScheduleResource) Schema(ctx context.Context, req resource.Sche
 		Description: "This resource is used to manage the Snapshot Schedule entity on PowerScale array. " +
 			"We can Create, Update and Delete the Snapshot Schedules using this resource. We can also import an existing Snapshot Schedule from PowerScale array.",
 		Attributes: map[string]schema.Attribute{
+			"zone": schema.StringAttribute{
+				Description:         "The access zone of the snapshot, for a path inside a zone made zone-aware for snapshots (snapshot_zone_aware, OneFS 9.16 and later): an administrator of the System zone can only reach those snapshots with their zone. Not needed when the provider is connected to that zone. Changing it replaces the schedule.",
+				MarkdownDescription: "The access zone of the snapshot, for a path inside a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone can only reach those snapshots with their zone. Not needed when the provider is connected to that zone. Changing it replaces the schedule.",
+				Optional:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
+			},
 			"alias": schema.StringAttribute{
 				Description:         "Alias name to create for each snapshot.",
 				MarkdownDescription: "Alias name to create for each snapshot.",
@@ -192,6 +202,10 @@ func (r SnapshotScheduleResource) Create(ctx context.Context, request resource.C
 	if response.Diagnostics.HasError() {
 		return
 	}
+	if err := helper.CheckSnapshotZone(r.client, plan.Zone.ValueString()); err != nil {
+		response.Diagnostics.AddError("Error creating snapshot schedule", err.Error())
+		return
+	}
 	createResp, err := helper.CreateSnapshotSchedule(ctx, r.client, plan)
 	if err != nil {
 		errStr := constants.CreateSnapshotScheduleErrorMessage + " with error: "
@@ -202,7 +216,7 @@ func (r SnapshotScheduleResource) Create(ctx context.Context, request resource.C
 		)
 		return
 	}
-	result, err := helper.GetSpecificSnapshotSchedule(ctx, r.client, strconv.FormatInt(int64(createResp.Id), 10))
+	result, err := helper.GetSpecificSnapshotSchedule(ctx, r.client, strconv.FormatInt(int64(createResp.Id), 10), plan.Zone.ValueString())
 	if err != nil {
 		errStr := constants.CreateSnapshotScheduleErrorMessage + " with error: "
 		message := helper.GetErrorString(err, errStr)
@@ -219,6 +233,7 @@ func (r SnapshotScheduleResource) Create(ctx context.Context, request resource.C
 		return
 	}
 	state.RetentionTime = plan.RetentionTime
+	state.Zone = plan.Zone
 	response.Diagnostics.Append(response.State.Set(ctx, &state)...)
 
 	tflog.Info(ctx, "Create Snapshot Schedule completed")
@@ -236,7 +251,7 @@ func (r SnapshotScheduleResource) Read(ctx context.Context, request resource.Rea
 		return
 	}
 
-	result, err := helper.GetSpecificSnapshotSchedule(ctx, r.client, plan.ID.ValueString())
+	result, err := helper.GetSpecificSnapshotSchedule(ctx, r.client, plan.ID.ValueString(), plan.Zone.ValueString())
 	if err != nil {
 		if helper.IsNotFound(err) {
 			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
@@ -253,6 +268,7 @@ func (r SnapshotScheduleResource) Read(ctx context.Context, request resource.Rea
 	}
 	state := models.SnapshotScheduleResource{}
 	state.RetentionTime = plan.RetentionTime
+	state.Zone = plan.Zone
 	err = helper.SnapshotScheduleMapper(ctx, result, &state)
 	if err != nil {
 		response.Diagnostics.AddError(constants.ReadSnapshotScheduleErrorMessage+" with error: ", err.Error())
@@ -291,7 +307,7 @@ func (r SnapshotScheduleResource) Update(ctx context.Context, request resource.U
 		return
 	}
 
-	result, err := helper.GetSpecificSnapshotSchedule(ctx, r.client, state.ID.ValueString())
+	result, err := helper.GetSpecificSnapshotSchedule(ctx, r.client, state.ID.ValueString(), state.Zone.ValueString())
 	if err != nil {
 		errStr := constants.UpdateSnapshotScheduleErrorMessage + " with error: "
 		message := helper.GetErrorString(err, errStr)
@@ -325,8 +341,7 @@ func (r SnapshotScheduleResource) Delete(ctx context.Context, request resource.D
 		return
 	}
 
-	deleteParam := r.client.PscaleOpenAPIClient.SnapshotApi.DeleteSnapshotv1SnapshotSchedule(ctx, state.ID.ValueString())
-	_, err := deleteParam.Execute()
+	err := helper.DeleteSnapshotSchedule(ctx, r.client, state.ID.ValueString(), state.Zone.ValueString())
 	if err != nil {
 		errStr := constants.DeleteSnapshotScheduleErrorMessage + " with error: "
 		message := helper.GetErrorString(err, errStr)
@@ -340,5 +355,17 @@ func (r SnapshotScheduleResource) Delete(ctx context.Context, request resource.D
 
 // ImportState imports the resource state.
 func (r SnapshotScheduleResource) ImportState(ctx context.Context, request resource.ImportStateRequest, response *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("id"), request, response)
+	// "<zone>:<id>" imports a schedule of a zone-aware access zone
+	zone, id := "", request.ID
+	if i := strings.LastIndex(request.ID, ":"); i >= 0 {
+		zone, id = request.ID[:i], request.ID[i+1:]
+	}
+	if err := helper.CheckSnapshotZone(r.client, zone); err != nil {
+		response.Diagnostics.AddError("Error importing snapshot schedule", err.Error())
+		return
+	}
+	response.Diagnostics.Append(response.State.SetAttribute(ctx, path.Root("id"), id)...)
+	if zone != "" {
+		response.Diagnostics.Append(response.State.SetAttribute(ctx, path.Root("zone"), zone)...)
+	}
 }
