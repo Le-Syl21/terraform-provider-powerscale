@@ -151,6 +151,11 @@ func (d *SnapshotDataSource) Schema(ctx context.Context, req datasource.SchemaRe
 							MarkdownDescription: "The name of the snapshot pointed to if this is an alias.",
 							Computed:            true,
 						},
+						"zone": schema.StringAttribute{
+							Description:         "Access zone of the snapshot, as given in the filter.",
+							MarkdownDescription: "Access zone of the snapshot, as given in the filter.",
+							Computed:            true,
+						},
 					},
 				},
 			},
@@ -158,6 +163,12 @@ func (d *SnapshotDataSource) Schema(ctx context.Context, req datasource.SchemaRe
 		Blocks: map[string]schema.Block{
 			"filter": schema.SingleNestedBlock{
 				Attributes: map[string]schema.Attribute{
+					"zone": schema.StringAttribute{
+						Description:         "Access zone whose snapshots are listed, for a zone made zone-aware for snapshots (snapshot_zone_aware, OneFS 9.16 and later): an administrator of the System zone only sees them with their zone.",
+						MarkdownDescription: "Access zone whose snapshots are listed, for a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone only sees them with their zone.",
+						Optional:            true,
+						Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
+					},
 					"path": schema.StringAttribute{
 						Optional: true,
 						Validators: []validator.String{
@@ -268,6 +279,9 @@ func (d *SnapshotDataSource) Read(ctx context.Context, req datasource.ReadReques
 				message,
 			)
 			return
+		}
+		if plan.SnapshotFilter != nil {
+			detail.Zone = plan.SnapshotFilter.Zone
 		}
 		fulldetail = append(fulldetail, detail)
 	}

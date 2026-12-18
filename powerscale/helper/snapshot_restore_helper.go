@@ -22,6 +22,7 @@ import (
 	powerscale "dell/powerscale-go-client"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"terraform-provider-powerscale/client"
@@ -175,7 +176,7 @@ func ManageSnapshotRestore(ctx context.Context, client *client.Client, plan mode
 		}
 
 		// Get Snapshot details if ID is provided
-		response, err := GetSpecificSnapshot(ctx, client, cloneParams.SnapID.String())
+		response, err := GetSpecificSnapshot(ctx, client, cloneParams.SnapID.String(), "")
 		if err != nil {
 			errStr := constants.ReadSnapshotErrorMessage + "with error: "
 			message := GetErrorString(err, errStr)
@@ -209,11 +210,60 @@ func ManageSnapshotRestore(ctx context.Context, client *client.Client, plan mode
 
 // snapRevertAttrTypes are the attribute types of snaprevert_params.
 var snapRevertAttrTypes = map[string]attr.Type{
-	"allow_dup":      types.BoolType,
-	"snapshot_id":    types.Int32Type,
-	"job_id":         types.Int32Type,
-	"domain_root":    types.StringType,
-	"domain_created": types.BoolType,
+	"allow_dup":           types.BoolType,
+	"snapshot_id":         types.Int32Type,
+	"job_id":              types.Int32Type,
+	"domain_root":         types.StringType,
+	"domain_created":      types.BoolType,
+	"pre_revert_expires":  types.StringType,
+	"pre_revert_snapshot": types.StringType,
+}
+
+// expirePeriods are the retentions pre_revert_expires accepts, in seconds (0 never expires).
+var expirePeriods = map[string]int64{"Never": 0, "1 Day": 86400, "1 Week": 86400 * 7, "1 Month": 86400 * 30}
+
+// preRevertSnapshots lists the snapshots OneFS took before reverting the snapshot named name
+// (<name>.pre_revert.<epoch>), by id.
+func preRevertSnapshots(ctx context.Context, client *client.Client, name string) (map[int32]powerscale.V1SnapshotSnapshotExtended, error) {
+	all, err := GetAllSnapshots(ctx, client, &models.SnapshotDataSourceModel{})
+	if err != nil {
+		return nil, err
+	}
+	found := map[int32]powerscale.V1SnapshotSnapshotExtended{}
+	for _, snapshot := range all {
+		if strings.HasPrefix(snapshot.Name, name+".pre_revert.") {
+			found[snapshot.Id] = snapshot
+		}
+	}
+	return found, nil
+}
+
+// setPreRevertExpiry makes the snapshot taken before a revert expire retention after it was taken. That snapshot
+// holds the data the revert overwrote: it is kept for a while in case the revert went wrong, never deleted. Without
+// retention it is left as OneFS made it (it never expires).
+func setPreRevertExpiry(ctx context.Context, client *client.Client, snapshot powerscale.Createv1SnapshotSnapshotResponse, retention string) error {
+	if retention == "" {
+		return nil
+	}
+	var expires int32
+	if period := expirePeriods[retention]; period > 0 {
+		at := int64(snapshot.Created) + period
+		if at > math.MaxInt32 {
+			return fmt.Errorf("expiry of snapshot %s out of range", snapshot.Name)
+		}
+		expires = int32(at) // #nosec G115 --- checked above
+	}
+	if expires == snapshot.Expires {
+		return nil
+	}
+	return ModifySnapshot(ctx, client, strconv.Itoa(int(snapshot.Id)), powerscale.V1SnapshotSnapshotExtendedExtended{Expires: &expires}, "")
+}
+
+// keepsRevert tells whether the plan only changes the retention of the snapshot taken before the revert: the revert
+// itself is not run again then.
+func keepsRevert(plan, before models.SnapRevertParamsModel, prior *models.SnapshotRestoreModel) bool {
+	return prior != nil && prior.CopyParams.IsNull() && prior.CloneParams.IsNull() &&
+		!before.JobID.IsNull() && plan.SnapID.Equal(before.SnapID) && plan.AllowDup.Equal(before.AllowDup)
 }
 
 // jobPollInterval is the pause between two reads of a running job, or two attempts at starting one while another
@@ -235,7 +285,22 @@ func snapRevertRun(ctx context.Context, client *client.Client, plan models.Snaps
 		}
 	}
 
-	snapshot, err := GetSpecificSnapshot(ctx, client, snapRevert.SnapID.String())
+	if keepsRevert(snapRevert, before, prior) {
+		before.PreRevertExpires = snapRevert.PreRevertExpires
+		if name := before.PreRevertSnapshot.ValueString(); name != "" {
+			snapshot, err := GetSpecificSnapshot(ctx, client, name, "")
+			if err != nil {
+				resp.AddWarning("Snapshot taken before the revert not found",
+					fmt.Sprintf("Its retention is not changed: %s", GetErrorString(err, "")))
+			} else if err := setPreRevertExpiry(ctx, client, snapshot, before.PreRevertExpires.ValueString()); err != nil {
+				resp.AddError("Error setting the expiry of the snapshot taken before the revert", GetErrorString(err, ""))
+				return snapRevert, resp
+			}
+		}
+		return before, resp
+	}
+
+	snapshot, err := GetSpecificSnapshot(ctx, client, snapRevert.SnapID.String(), "")
 	if err != nil {
 		resp.AddError(fmt.Sprintf("Error getting the snapshot with id %v", snapRevert.SnapID.String()),
 			GetErrorString(err, constants.ReadSnapshotErrorMessage+" with error: "))
@@ -243,7 +308,7 @@ func snapRevertRun(ctx context.Context, client *client.Client, plan models.Snaps
 	}
 	root := snapshot.Path
 
-	created, err := markSnapRevertDomain(ctx, client, root, snapRevert.AllowDup.ValueBoolPointer())
+	created, err := MarkSnapRevertDomain(ctx, client, root, snapRevert.AllowDup.ValueBoolPointer())
 	if err != nil {
 		resp.AddError("Error creating the SnapRevert domain", err.Error())
 		return snapRevert, resp
@@ -252,6 +317,8 @@ func snapRevertRun(ctx context.Context, client *client.Client, plan models.Snaps
 	if !created && before.DomainRoot.ValueString() == root && before.DomainCreated.ValueBool() {
 		created = true
 	}
+
+	previous, listErr := preRevertSnapshots(ctx, client, snapshot.Name)
 
 	jobID, err := runJob(ctx, client, powerscale.V10JobJob{
 		Type:     "SnapRevert",
@@ -271,9 +338,31 @@ func snapRevertRun(ctx context.Context, client *client.Client, plan models.Snaps
 
 	// the restore moved to another root: remove the domain it had created on the former one
 	if before.DomainCreated.ValueBool() && before.DomainRoot.ValueString() != "" && before.DomainRoot.ValueString() != root {
-		if err := deleteSnapRevertDomain(ctx, client, before.DomainRoot.ValueString()); err != nil {
+		if err := DeleteSnapRevertDomain(ctx, client, before.DomainRoot.ValueString()); err != nil {
 			resp.AddWarning("Former SnapRevert domain not removed",
 				fmt.Sprintf("The SnapRevert domain this resource created on %s could not be removed: %s", before.DomainRoot.ValueString(), err))
+		}
+	}
+
+	snapRevert.PreRevertSnapshot = types.StringNull()
+	var taken *powerscale.V1SnapshotSnapshotExtended
+	current, err := preRevertSnapshots(ctx, client, snapshot.Name)
+	if listErr == nil && err == nil {
+		for id, s := range current {
+			if _, old := previous[id]; !old && (taken == nil || id > taken.Id) {
+				s := s
+				taken = &s
+			}
+		}
+	}
+	if taken == nil {
+		resp.AddWarning("Snapshot taken before the revert not found",
+			fmt.Sprintf("OneFS takes a snapshot named %s.pre_revert.<epoch> before reverting; it is not recorded and its expiry is not set.", snapshot.Name))
+	} else {
+		snapRevert.PreRevertSnapshot = types.StringValue(taken.Name)
+		if err := setPreRevertExpiry(ctx, client, powerscale.Createv1SnapshotSnapshotResponse{Id: taken.Id, Name: taken.Name, Created: taken.Created, Expires: taken.Expires}, snapRevert.PreRevertExpires.ValueString()); err != nil {
+			resp.AddWarning("Expiry of the snapshot taken before the revert not set",
+				fmt.Sprintf("%s never expires: %s", taken.Name, GetErrorString(err, "")))
 		}
 	}
 
@@ -283,9 +372,9 @@ func snapRevertRun(ctx context.Context, client *client.Client, plan models.Snaps
 	return snapRevert, resp
 }
 
-// markSnapRevertDomain creates a SnapRevert domain on root and reports whether it did; an existing domain is kept as
+// MarkSnapRevertDomain creates a SnapRevert domain on root and reports whether it did; an existing domain is kept as
 // it is (created is false), so that destroying the restore never removes a domain it did not make.
-func markSnapRevertDomain(ctx context.Context, client *client.Client, root string, allowDup *bool) (created bool, err error) {
+func MarkSnapRevertDomain(ctx context.Context, client *client.Client, root string, allowDup *bool) (created bool, err error) {
 	_, err = runJob(ctx, client, powerscale.V10JobJob{
 		Type:     "DomainMark",
 		AllowDup: allowDup,
@@ -305,8 +394,8 @@ func markSnapRevertDomain(ctx context.Context, client *client.Client, root strin
 	return false, err
 }
 
-// deleteSnapRevertDomain removes the SnapRevert domain on root.
-func deleteSnapRevertDomain(ctx context.Context, client *client.Client, root string) error {
+// DeleteSnapRevertDomain removes the SnapRevert domain on root.
+func DeleteSnapRevertDomain(ctx context.Context, client *client.Client, root string) error {
 	remove := true
 	_, err := runJob(ctx, client, powerscale.V10JobJob{
 		Type: "DomainMark",
@@ -414,7 +503,7 @@ func DeleteSnaprevertDomain(ctx context.Context, client *client.Client, state mo
 	if resp.HasError() || !snapRevert.DomainCreated.ValueBool() || snapRevert.DomainRoot.ValueString() == "" {
 		return resp
 	}
-	if err := deleteSnapRevertDomain(ctx, client, snapRevert.DomainRoot.ValueString()); err != nil {
+	if err := DeleteSnapRevertDomain(ctx, client, snapRevert.DomainRoot.ValueString()); err != nil {
 		resp.AddError("Error while deleting snaprevert domain", err.Error())
 	}
 	return resp

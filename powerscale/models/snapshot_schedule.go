@@ -63,6 +63,8 @@ type SnapshotScheduleFilter struct {
 
 	// custom names filter to filter on snapshot schedule names
 	Names []types.String `tfsdk:"names"`
+	// Access zone whose schedules are listed (OneFS 9.16 zone-aware snapshots)
+	Zone types.String `tfsdk:"zone"`
 }
 
 // SnapshotScheduleResource Defines the Snapshot schedule entity.
@@ -85,4 +87,6 @@ type SnapshotScheduleResource struct {
 	Schedule types.String `tfsdk:"schedule"`
 	//Time value in String for which snapshots created by this snapshot schedule should be retained. Values supported are of format : "Never Expires, x Seconds(s), x Minute(s), x Hour(s), x Day(s), x Week(s), x Year(s) where x can be any integer value.
 	RetentionTime types.String `tfsdk:"retention_time"`
+	// Access zone of the schedule (OneFS 9.16 zone-aware snapshots)
+	Zone types.String `tfsdk:"zone"`
 }

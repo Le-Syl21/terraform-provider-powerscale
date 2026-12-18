@@ -132,6 +132,12 @@ func (d *SnapshotScheduleDataSource) Schema(_ context.Context, _ datasource.Sche
 		Blocks: map[string]schema.Block{
 			"filter": schema.SingleNestedBlock{
 				Attributes: map[string]schema.Attribute{
+					"zone": schema.StringAttribute{
+						Description:         "Access zone whose schedules are listed, for a zone made zone-aware for snapshots (snapshot_zone_aware, OneFS 9.16 and later): an administrator of the System zone only sees them with their zone.",
+						MarkdownDescription: "Access zone whose schedules are listed, for a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone only sees them with their zone.",
+						Optional:            true,
+						Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
+					},
 					"names": schema.SetAttribute{
 						Description:         "Names to filter snapshot schedules.",
 						MarkdownDescription: "Names to filter snapshot schedules.",

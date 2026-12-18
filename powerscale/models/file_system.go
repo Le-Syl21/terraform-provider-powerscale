@@ -183,4 +183,6 @@ type FileSystemResource struct {
 	Recursive types.Bool `tfsdk:"recursive"`
 	// Deletes and replaces the existing user attributes and ACLs of the directory with user-specified attributes if set to true.
 	Overwrite types.Bool `tfsdk:"overwrite"`
+	// Makes the directory the root of a SnapRevert domain.
+	SnapRevertDomain types.Bool `tfsdk:"snaprevert_domain"`
 }

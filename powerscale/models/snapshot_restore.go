@@ -38,6 +38,10 @@ type SnapRevertParamsModel struct {
 	DomainRoot types.String `tfsdk:"domain_root"`
 	// DomainCreated tells whether this resource created that domain (and removes it on destroy)
 	DomainCreated types.Bool `tfsdk:"domain_created"`
+	// PreRevertExpires is the retention given to the snapshot OneFS takes before reverting
+	PreRevertExpires types.String `tfsdk:"pre_revert_expires"`
+	// PreRevertSnapshot is the name of that snapshot
+	PreRevertSnapshot types.String `tfsdk:"pre_revert_snapshot"`
 }
 
 // CopyParamsModel represents the copy parameters model.

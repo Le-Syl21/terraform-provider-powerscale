@@ -37,6 +37,9 @@ var snapshotSchedule sync.Mutex
 
 // ListSnapshotSchedules lists the snapshot schedules.
 func ListSnapshotSchedules(ctx context.Context, client *client.Client, ssFilter *models.SnapshotScheduleFilter) ([]powerscale.V1SnapshotScheduleExtended, error) {
+	if ssFilter != nil && snapshotZoneAPI(client, ssFilter.Zone.ValueString()) {
+		return listSnapshotSchedulesInZone(ctx, client, ssFilter)
+	}
 	listSsParam := client.PscaleOpenAPIClient.SnapshotApi.ListSnapshotv1SnapshotSchedules(ctx)
 	if ssFilter != nil {
 		if !ssFilter.Sort.IsNull() {
@@ -166,6 +169,9 @@ func CreateSnapshotSchedule(ctx context.Context, client *client.Client, plan *mo
 		ssBody.SetDuration(*duration)
 	}
 
+	if snapshotZoneAPI(client, plan.Zone.ValueString()) {
+		return createSnapshotScheduleInZone(ctx, client, ssBody, plan.Zone.ValueString())
+	}
 	createParam := client.PscaleOpenAPIClient.SnapshotApi.CreateSnapshotv1SnapshotSchedule(ctx)
 	createParam = createParam.V1SnapshotSchedule(ssBody)
 	result, _, err := createParam.Execute()
@@ -217,6 +223,9 @@ func UpdateSnapshotSchedule(ctx context.Context, client *client.Client, plan *mo
 		}
 		ss.SetDuration(*duration)
 	}
+	if snapshotZoneAPI(client, state.Zone.ValueString()) {
+		return updateSnapshotScheduleInZone(ctx, client, state.ID.ValueString(), ss, state.Zone.ValueString())
+	}
 	updateReq := client.PscaleOpenAPIClient.SnapshotApi.UpdateSnapshotv1SnapshotSchedule(ctx, state.ID.ValueString())
 	updateReq = updateReq.V1SnapshotSchedule(ss)
 	_, err := updateReq.Execute()
@@ -225,7 +234,10 @@ func UpdateSnapshotSchedule(ctx context.Context, client *client.Client, plan *mo
 }
 
 // GetSpecificSnapshotSchedule returns a Snapshot Schedule.
-func GetSpecificSnapshotSchedule(ctx context.Context, client *client.Client, id string) (powerscale.V1SnapshotScheduleExtendedExtendedExtended, error) {
+func GetSpecificSnapshotSchedule(ctx context.Context, client *client.Client, id string, zone string) (powerscale.V1SnapshotScheduleExtendedExtendedExtended, error) {
+	if snapshotZoneAPI(client, zone) {
+		return getSnapshotScheduleInZone(ctx, client, id, zone)
+	}
 	ss := powerscale.V1SnapshotScheduleExtendedExtendedExtended{}
 	result, _, err := client.PscaleOpenAPIClient.SnapshotApi.GetSnapshotv1SnapshotSchedule(ctx, id).Execute()
 	if result != nil && len(result.Schedules) > 0 {

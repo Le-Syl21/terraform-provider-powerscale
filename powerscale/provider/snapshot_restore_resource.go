@@ -101,8 +101,8 @@ func SnapshotRestoreResourceSchema() map[string]schema.Attribute {
 		},
 		"snaprevert_params": schema.SingleNestedAttribute{
 			Optional:            true,
-			Description:         "Specifies properties for a snapshot revert job. Before reverting, OneFS takes a snapshot of the current data, named <snapshot name>.pre_revert.<epoch>, which never expires and is not managed by Terraform: delete it once it is no longer needed.",
-			MarkdownDescription: "Specifies properties for a snapshot revert job. Before reverting, OneFS takes a snapshot of the current data, named `<snapshot name>.pre_revert.<epoch>`, which never expires and is not managed by Terraform: delete it once it is no longer needed.",
+			Description:         "Specifies properties for a snapshot revert job. Before reverting, OneFS takes a snapshot of the current data, named <snapshot name>.pre_revert.<epoch>: it holds what the revert overwrote. It never expires unless pre_revert_expires is set; the provider never deletes it and destroying the restore leaves it in place.",
+			MarkdownDescription: "Specifies properties for a snapshot revert job. Before reverting, OneFS takes a snapshot of the current data, named `<snapshot name>.pre_revert.<epoch>`: it holds what the revert overwrote. It never expires unless `pre_revert_expires` is set; the provider never deletes it and destroying the restore leaves it in place.",
 			Attributes: map[string]schema.Attribute{
 				"allow_dup": schema.BoolAttribute{
 					Optional:            true,
@@ -123,6 +123,17 @@ func SnapshotRestoreResourceSchema() map[string]schema.Attribute {
 					Computed:            true,
 					Description:         "Root of the SnapRevert domain the revert needs: the path of the snapshot. OneFS has no API to list these domains; on the cluster, isi_classic domain list --wide shows them (without --wide the paths are cut).",
 					MarkdownDescription: "Root of the SnapRevert domain the revert needs: the path of the snapshot. OneFS has no API to list these domains; on the cluster, `isi_classic domain list --wide` shows them (without `--wide` the paths are cut).",
+				},
+				"pre_revert_expires": schema.StringAttribute{
+					Optional:            true,
+					Description:         "How long the snapshot OneFS takes before reverting is kept, counted from the revert: 'Never', '1 Day', '1 Week' or '1 Month'. Left out, that snapshot is not touched and never expires (OneFS default). Changing it only changes the expiry of that snapshot; the revert is not run again.",
+					MarkdownDescription: "How long the snapshot OneFS takes before reverting is kept, counted from the revert: `Never`, `1 Day`, `1 Week` or `1 Month`. Left out, that snapshot is not touched and never expires (OneFS default). Changing it only changes the expiry of that snapshot; the revert is not run again.",
+					Validators:          []validator.String{stringvalidator.OneOf("Never", "1 Day", "1 Week", "1 Month")},
+				},
+				"pre_revert_snapshot": schema.StringAttribute{
+					Computed:            true,
+					Description:         "Name of the snapshot OneFS took before reverting, which holds the data the revert overwrote.",
+					MarkdownDescription: "Name of the snapshot OneFS took before reverting, which holds the data the revert overwrote.",
 				},
 				"domain_created": schema.BoolAttribute{
 					Computed:            true,
