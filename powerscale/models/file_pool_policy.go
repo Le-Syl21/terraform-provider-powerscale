@@ -125,8 +125,10 @@ type V12CloudPolicyActionParams struct {
 	// Specifies the cloudPool storage target.
 	Pool types.String `tfsdk:"pool"`
 	// Specifies if files with snapshots should be archived.
-	ArchiveSnapshotFiles types.Bool                       `tfsdk:"archive_snapshot_files"`
-	Cache                *V12CloudPolicyActionCacheParams `tfsdk:"cache"`
+	ArchiveSnapshotFiles types.Bool `tfsdk:"archive_snapshot_files"`
+	// Cache holds a V12CloudPolicyActionCacheParams. It is an object value rather than a struct pointer
+	// because it is computed: the plan leaves it unknown when the configuration does not set it.
+	Cache types.Object `tfsdk:"cache"`
 	// Specifies if files should be compressed.
 	Compression types.Bool `tfsdk:"compression"`
 	// Specifies the minimum amount of time archived data will be retained in the cloud after deletion.

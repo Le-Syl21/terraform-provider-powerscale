@@ -155,9 +155,14 @@ func (r *StoragepoolTierResource) Read(ctx context.Context, req resource.ReadReq
 		return
 	}
 
-	diags := helper.ReadStoragepoolTier(ctx, r.client, &state)
+	found, diags := helper.ReadStoragepoolTier(ctx, r.client, &state)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
+		return
+	}
+	if !found {
+		// deleted outside Terraform: plan to create it again
+		resp.State.RemoveResource(ctx)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -225,7 +230,7 @@ func (r *StoragepoolTierResource) Update(ctx context.Context, req resource.Updat
 		return
 	}
 
-	diags = helper.ReadStoragepoolTier(ctx, r.client, &state)
+	_, diags = helper.ReadStoragepoolTier(ctx, r.client, &state)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -247,7 +252,7 @@ func (r *StoragepoolTierResource) Delete(ctx context.Context, req resource.Delet
 	}
 	deleteParam := r.client.PscaleOpenAPIClient.StoragepoolApi.DeleteStoragepoolv16StoragepoolTier(ctx, strconv.FormatInt(data.Id.ValueInt64(), 10))
 	_, err := deleteParam.Execute()
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteStoragepoolTierErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

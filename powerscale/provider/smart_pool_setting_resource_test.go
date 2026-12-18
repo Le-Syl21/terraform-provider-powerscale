@@ -559,8 +559,8 @@ var mockV5StoragepoolSettingsAfterUpdate = &powerscale.V5StoragepoolSettings{
 
 var mockV16StoragepoolSettingsAfterUpdate = &powerscale.V16StoragepoolSettings{
 	Settings: &powerscale.V16StoragepoolSettingsSettings{
-		AutomaticallyManageIoOptimization:  "files_at_default",
-		AutomaticallyManageProtection:      "files_at_default",
+		AutomaticallyManageIoOptimization:  "all",
+		AutomaticallyManageProtection:      "all",
 		GlobalNamespaceAccelerationEnabled: false,
 		GlobalNamespaceAccelerationState:   "inactive",
 		ProtectDirectoriesOneLevelHigher:   true,
