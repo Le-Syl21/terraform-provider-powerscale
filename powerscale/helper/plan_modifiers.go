@@ -129,3 +129,33 @@ func sourceUnchanged(ctx context.Context, config tfsdk.Config, state tfsdk.State
 	}
 	return !configured.IsUnknown() && (configured.IsNull() || configured.Equal(prior))
 }
+
+// UseInt64StateUnlessChanged is UseStateUnlessChanged for a computed integer (for example the expiry time of a
+// snapshot, which only moves when its set_expires changes).
+func UseInt64StateUnlessChanged(sources ...path.Path) planmodifier.Int64 {
+	return useInt64StateUnlessChanged{sources: sources}
+}
+
+type useInt64StateUnlessChanged struct {
+	sources []path.Path
+}
+
+func (m useInt64StateUnlessChanged) Description(_ context.Context) string {
+	return fmt.Sprintf("Keeps the prior state value while %v is unchanged.", m.sources)
+}
+
+func (m useInt64StateUnlessChanged) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m useInt64StateUnlessChanged) PlanModifyInt64(ctx context.Context, req planmodifier.Int64Request, resp *planmodifier.Int64Response) {
+	if req.StateValue.IsNull() || !req.PlanValue.IsUnknown() || req.ConfigValue.IsUnknown() {
+		return
+	}
+	for _, source := range m.sources {
+		if !sourceUnchanged(ctx, req.Config, req.State, source) {
+			return
+		}
+	}
+	resp.PlanValue = req.StateValue
+}

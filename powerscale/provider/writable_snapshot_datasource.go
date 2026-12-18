@@ -81,6 +81,8 @@ func (d *WritableSnapshotDataSource) Configure(ctx context.Context, req datasour
 // WritablesnapshotDatasourceSchema describes the data source arguments.
 func WritablesnapshotDatasourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
+		Description:         "This datasource is used to query the existing Writable Snapshots from PowerScale array. The information fetched from this datasource can be used for getting the details or for further processing in resource block. A writable snapshot is a writable copy of a snapshot, presented at the destination path.",
+		MarkdownDescription: "This datasource is used to query the existing Writable Snapshots from PowerScale array. The information fetched from this datasource can be used for getting the details or for further processing in resource block. A writable snapshot is a writable copy of a snapshot, presented at the destination path.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:            true,

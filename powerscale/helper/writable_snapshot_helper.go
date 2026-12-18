@@ -22,6 +22,7 @@ import (
 	powerscale "dell/powerscale-go-client"
 	"errors"
 	"strconv"
+	"strings"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/models"
 
@@ -38,6 +39,13 @@ func GetWritableSnapshot(ctx context.Context, client *client.Client, path string
 func UpdateWritableSnapshot(ctx context.Context, client *client.Client, v14WritableSnapshot powerscale.V14SnapshotWritableItem) (*powerscale.Createv14SnapshotWritableItemResponse, error) {
 	writableSnapshot, _, err := client.PscaleOpenAPIClient.SnapshotApi.CreateSnapshotv14SnapshotWritableItem(ctx).V14SnapshotWritableItem(v14WritableSnapshot).Execute()
 	return writableSnapshot, err
+}
+
+// WritableSnapshotGone reports whether an error means the writable snapshot no longer exists. OneFS answers 404 for
+// a path that is no writable snapshot, but 400 "Failed to open path ...: No such file or directory" once its
+// directory is gone too (as after a deletion outside Terraform).
+func WritableSnapshotGone(err error) bool {
+	return IsNotFound(err) || strings.Contains(GetErrorString(err, ""), "No such file or directory")
 }
 
 // DeleteWritableSnapshot retrieve writable snapshot object.

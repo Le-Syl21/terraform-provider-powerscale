@@ -272,13 +272,12 @@ func (d *SnapshotDataSource) Read(ctx context.Context, req datasource.ReadReques
 		fulldetail = append(fulldetail, detail)
 	}
 
-	// Apply the Name Filter if it is set
+	// Apply the Name and Path filters, one after the other, when they are set
+	state.Snapshots = fulldetail
 	if plan.SnapshotFilter != nil && plan.SnapshotFilter.Name.ValueString() != "" {
-		for _, sdm := range fulldetail {
-			if plan.SnapshotFilter.Name.ValueString() == sdm.Name.ValueString() {
-				state.Snapshots = append(state.Snapshots, sdm)
-			}
-		}
+		state.Snapshots = filterSnapshots(state.Snapshots, func(sdm models.SnapshotDetailModel) bool {
+			return plan.SnapshotFilter.Name.ValueString() == sdm.Name.ValueString()
+		})
 		// If after the filter the length is still zero then that filter is invalid
 		if len(state.Snapshots) == 0 {
 			resp.Diagnostics.AddError(
@@ -288,9 +287,7 @@ func (d *SnapshotDataSource) Read(ctx context.Context, req datasource.ReadReques
 			return
 		}
 	}
-	// Apply the Path Filter if it is set
 	if plan.SnapshotFilter != nil && plan.SnapshotFilter.Path.ValueString() != "" {
-
 		if !plan.SnapshotFilter.Limit.IsNull() {
 			resp.Diagnostics.AddError(
 				"Error getting snapshots",
@@ -298,12 +295,9 @@ func (d *SnapshotDataSource) Read(ctx context.Context, req datasource.ReadReques
 			)
 			return
 		}
-
-		for _, sdm := range fulldetail {
-			if plan.SnapshotFilter.Path.ValueString() == sdm.Path.ValueString() {
-				state.Snapshots = append(state.Snapshots, sdm)
-			}
-		}
+		state.Snapshots = filterSnapshots(state.Snapshots, func(sdm models.SnapshotDetailModel) bool {
+			return plan.SnapshotFilter.Path.ValueString() == sdm.Path.ValueString()
+		})
 		// If after the filter the length is still zero then that filter is invalid
 		if len(state.Snapshots) == 0 {
 			resp.Diagnostics.AddError(
@@ -312,8 +306,6 @@ func (d *SnapshotDataSource) Read(ctx context.Context, req datasource.ReadReques
 			)
 			return
 		}
-	} else {
-		state.Snapshots = append(state.Snapshots, fulldetail...)
 	}
 
 	// save into the Terraform state.
@@ -325,4 +317,15 @@ func (d *SnapshotDataSource) Read(ctx context.Context, req datasource.ReadReques
 
 	// Save data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+// filterSnapshots keeps the snapshots for which keep is true.
+func filterSnapshots(snapshots []models.SnapshotDetailModel, keep func(models.SnapshotDetailModel) bool) []models.SnapshotDetailModel {
+	kept := []models.SnapshotDetailModel{}
+	for _, sdm := range snapshots {
+		if keep(sdm) {
+			kept = append(kept, sdm)
+		}
+	}
+	return kept
 }

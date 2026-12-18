@@ -76,6 +76,8 @@ func (r *WritableSnapshotResource) Metadata(ctx context.Context, req resource.Me
 // Schema returns the schema for the resource.
 func (r *WritableSnapshotResource) Schema(ctx context.Context, req resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Description:         "This resource is used to manage the Writable Snapshot entity of PowerScale Array. A writable snapshot is a writable copy of a snapshot, presented at the destination path. We can Create and Delete the Writable Snapshot using this resource: changing the source snapshot or the destination path replaces it. We can also import an existing Writable Snapshot from PowerScale array.",
+		MarkdownDescription: "This resource is used to manage the Writable Snapshot entity of PowerScale Array. A writable snapshot is a writable copy of a snapshot, presented at the destination path. We can Create and Delete the Writable Snapshot using this resource: changing the source snapshot or the destination path replaces it. We can also import an existing Writable Snapshot from PowerScale array.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.Int32Attribute{
 				Description:         "Unique identifier of the writable snapshot.",
@@ -150,7 +152,7 @@ func (r *WritableSnapshotResource) Read(ctx context.Context, req resource.ReadRe
 	// fetch writable snapshot settings
 	writableSnapshotResponse, err := helper.GetWritableSnapshot(ctx, r.client, state.DstPath.ValueString())
 	if err != nil {
-		if helper.IsNotFound(err) {
+		if helper.WritableSnapshotGone(err) {
 			tflog.Info(ctx, "object not found on the cluster, removing it from the state")
 			resp.State.RemoveResource(ctx)
 			return
@@ -230,7 +232,7 @@ func (r *WritableSnapshotResource) Delete(ctx context.Context, req resource.Dele
 
 	// Delete the writable snapshot
 	err := helper.DeleteWritableSnapshot(ctx, r.client, state.DstPath.ValueString())
-	if err != nil {
+	if err != nil && !helper.WritableSnapshotGone(err) {
 		errStr := constants.DeleteWritableSnapshotErrorMsg + " with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(

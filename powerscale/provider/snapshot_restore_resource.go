@@ -101,8 +101,8 @@ func SnapshotRestoreResourceSchema() map[string]schema.Attribute {
 		},
 		"snaprevert_params": schema.SingleNestedAttribute{
 			Optional:            true,
-			Description:         "Specifies properties for a snapshot revert job.",
-			MarkdownDescription: "Specifies properties for a snapshot revert job.",
+			Description:         "Specifies properties for a snapshot revert job. Before reverting, OneFS takes a snapshot of the current data, named <snapshot name>.pre_revert.<epoch>, which never expires and is not managed by Terraform: delete it once it is no longer needed.",
+			MarkdownDescription: "Specifies properties for a snapshot revert job. Before reverting, OneFS takes a snapshot of the current data, named `<snapshot name>.pre_revert.<epoch>`, which never expires and is not managed by Terraform: delete it once it is no longer needed.",
 			Attributes: map[string]schema.Attribute{
 				"allow_dup": schema.BoolAttribute{
 					Optional:            true,
@@ -116,15 +116,25 @@ func SnapshotRestoreResourceSchema() map[string]schema.Attribute {
 				},
 				"job_id": schema.Int32Attribute{
 					Computed:            true,
-					Description:         "Job ID.",
-					MarkdownDescription: "Job ID.",
+					Description:         "ID of the SnapRevert job.",
+					MarkdownDescription: "ID of the SnapRevert job.",
+				},
+				"domain_root": schema.StringAttribute{
+					Computed:            true,
+					Description:         "Root of the SnapRevert domain the revert needs: the path of the snapshot. OneFS has no API to list these domains; on the cluster, isi_classic domain list --wide shows them (without --wide the paths are cut).",
+					MarkdownDescription: "Root of the SnapRevert domain the revert needs: the path of the snapshot. OneFS has no API to list these domains; on the cluster, `isi_classic domain list --wide` shows them (without `--wide` the paths are cut).",
+				},
+				"domain_created": schema.BoolAttribute{
+					Computed:            true,
+					Description:         "Whether this resource created the SnapRevert domain. Only a domain it created is removed when the resource is destroyed; one that was already there is left in place. Null for a resource created by an earlier version of the provider: its domain is left in place too.",
+					MarkdownDescription: "Whether this resource created the SnapRevert domain. Only a domain it created is removed when the resource is destroyed; one that was already there is left in place. Null for a resource created by an earlier version of the provider: its domain is left in place too.",
 				},
 			},
 		},
 		"copy_params": schema.SingleNestedAttribute{
 			Optional:            true,
-			Description:         "Specifies properties for a copy operation.",
-			MarkdownDescription: "Specifies properties for a copy operation.",
+			Description:         "Specifies properties for a copy operation. The copies belong to the account the provider uses (OneFS gives namespace copies to the caller, root included): the owner, group and ACL of the snapshot files are not kept. A SnapRevert restore keeps them.",
+			MarkdownDescription: "Specifies properties for a copy operation. The copies belong to the account the provider uses (OneFS gives namespace copies to the caller, root included): the owner, group and ACL of the snapshot files are not kept. A SnapRevert restore keeps them.",
 			Attributes: map[string]schema.Attribute{
 				"directory": schema.SingleNestedAttribute{
 					Optional:            true,
@@ -204,8 +214,8 @@ func SnapshotRestoreResourceSchema() map[string]schema.Attribute {
 			Attributes: map[string]schema.Attribute{
 				"source": schema.StringAttribute{
 					Required:            true,
-					Description:         "Source of the snapshot.",
-					MarkdownDescription: "Source of the snapshot.",
+					Description:         "File to clone, as its live path, e.g. /namespace/ifs/dir/file.txt: OneFS reads it from the snapshot snapshot_id. The path inside the snapshot (/namespace/ifs/.snapshot/<snapshot name>/dir/file.txt) is accepted too.",
+					MarkdownDescription: "File to clone, as its live path, e.g. `/namespace/ifs/dir/file.txt`: OneFS reads it from the snapshot `snapshot_id`. The path inside the snapshot (`/namespace/ifs/.snapshot/<snapshot name>/dir/file.txt`) is accepted too.",
 					Validators: []validator.String{
 						stringvalidator.LengthAtLeast(1),
 					},
@@ -242,7 +252,7 @@ func (r *SnapshotRestoreResource) Create(ctx context.Context, request resource.C
 		return
 	}
 
-	state, diags := helper.ManageSnapshotRestore(ctx, r.client, plan)
+	state, diags := helper.ManageSnapshotRestore(ctx, r.client, plan, nil)
 	response.Diagnostics.Append(diags...)
 	if response.Diagnostics.HasError() {
 		return
@@ -281,11 +291,18 @@ func (r *SnapshotRestoreResource) Update(ctx context.Context, request resource.U
 		return
 	}
 
-	state, diags := helper.ManageSnapshotRestore(ctx, r.client, plan)
+	newState, diags := helper.ManageSnapshotRestore(ctx, r.client, plan, &state)
 	response.Diagnostics.Append(diags...)
 	if response.Diagnostics.HasError() {
 		return
 	}
+	// the restore is no SnapRevert anymore: remove the domain it had created
+	if !state.SnapRevertParams.IsNull() && plan.SnapRevertParams.IsNull() {
+		for _, d := range helper.DeleteSnaprevertDomain(ctx, r.client, state) {
+			response.Diagnostics.AddWarning(d.Summary(), d.Detail())
+		}
+	}
+	state = newState
 
 	// Save updated data into Terraform state
 	response.Diagnostics.Append(response.State.Set(ctx, &state)...)

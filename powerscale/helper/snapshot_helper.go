@@ -59,7 +59,8 @@ func GetAllSnapshots(ctx context.Context, client *client.Client, state *models.S
 	}
 
 	//pagination
-	for result.Resume != nil && (state.SnapshotFilter != nil || state.SnapshotFilter.Limit.IsNull()) {
+	// without a limit, follow the pages (the former test dereferenced a nil filter on a second page)
+	for result.Resume != nil && (state.SnapshotFilter == nil || state.SnapshotFilter.Limit.IsNull()) {
 		respAdd, _, errAdd := client.PscaleOpenAPIClient.SnapshotApi.ListSnapshotv1SnapshotSnapshots(context.Background()).Resume(*result.Resume).Execute()
 		if errAdd != nil {
 			return result.Snapshots, errAdd

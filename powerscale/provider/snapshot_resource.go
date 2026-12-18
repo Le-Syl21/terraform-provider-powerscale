@@ -31,8 +31,11 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
-	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
 )
 
@@ -64,9 +67,10 @@ func (r *SnapshotResource) Schema(ctx context.Context, req resource.SchemaReques
 
 		Attributes: map[string]schema.Attribute{
 			"path": schema.StringAttribute{
-				Description:         "The /ifs path snapshotted. Cannot be updated.",
-				MarkdownDescription: "The /ifs path snapshotted. Cannot be updated.",
+				Description:         "The /ifs path snapshotted. Changing it takes a new snapshot (the snapshot is replaced).",
+				MarkdownDescription: "The /ifs path snapshotted. Changing it takes a new snapshot (the snapshot is replaced).",
 				Required:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"alias": schema.StringAttribute{
 				Description:         "The name of the alias, none for real snapshots.",
@@ -78,6 +82,7 @@ func (r *SnapshotResource) Schema(ctx context.Context, req resource.SchemaReques
 				MarkdownDescription: "The user or system supplied snapshot name. This will be null for snapshots pending delete. Only alphanumeric characters, underscores ( _ ), and hyphens (-) are allowed.",
 				Optional:            true,
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 				Validators: []validator.String{
 					stringvalidator.LengthAtMost(255),
 					stringvalidator.RegexMatches(
@@ -87,11 +92,11 @@ func (r *SnapshotResource) Schema(ctx context.Context, req resource.SchemaReques
 				},
 			},
 			"set_expires": schema.StringAttribute{
-				Description:         "The amount of time from creation before the snapshot will expire and be eligible for automatic deletion. Resets each time this value is updated",
-				MarkdownDescription: "The amount of time from creation before the snapshot will expire and be eligible for automatic deletion. Resets each time this value is updated",
+				Description:         "The amount of time before the snapshot will expire and be eligible for automatic deletion, counted from the apply that sets or changes it. Defaults to Never at creation. Left out of the configuration, the expiry of an existing snapshot is kept. After an import it is Never for a snapshot that does not expire, null otherwise; the first apply after the import then records the configured value without moving the expiry.",
+				MarkdownDescription: "The amount of time before the snapshot will expire and be eligible for automatic deletion, counted from the apply that sets or changes it. Defaults to `Never` at creation. Left out of the configuration, the expiry of an existing snapshot is kept. After an import it is `Never` for a snapshot that does not expire, null otherwise; the first apply after the import then records the configured value without moving the expiry.",
 				Optional:            true,
 				Computed:            true,
-				Default:             stringdefault.StaticString("Never"),
+				PlanModifiers:       []planmodifier.String{setExpiresDefault{}},
 				Validators: []validator.String{
 					stringvalidator.OneOf("Never", "1 Day", "1 Week", "1 Month"),
 				},
@@ -100,11 +105,13 @@ func (r *SnapshotResource) Schema(ctx context.Context, req resource.SchemaReques
 				Description:         "The Unix Epoch time the snapshot will expire and be eligible for automatic deletion.",
 				MarkdownDescription: "The Unix Epoch time the snapshot will expire and be eligible for automatic deletion.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{helper.UseInt64StateUnlessChanged(path.Root("set_expires"))},
 			},
 			"created": schema.Int64Attribute{
 				Description:         "The Unix Epoch time the snapshot was created.",
 				MarkdownDescription: "The Unix Epoch time the snapshot was created.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 			},
 			"has_locks": schema.BoolAttribute{
 				Description:         "True if the snapshot has one or more locks present see, see the locks subresource of a snapshot for a list of lock.",
@@ -115,6 +122,7 @@ func (r *SnapshotResource) Schema(ctx context.Context, req resource.SchemaReques
 				Description:         "The system ID given to the snapshot. This is useful for tracking the status of delete pending snapshots.",
 				MarkdownDescription: "The system ID given to the snapshot. This is useful for tracking the status of delete pending snapshots.",
 				Computed:            true,
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 
 			"pct_filesystem": schema.NumberAttribute{
@@ -241,6 +249,13 @@ func (r *SnapshotResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
+	// a deleted snapshot that something still holds (a lock, a writable snapshot being removed) stays listed, without
+	// its name, in the "deleting" state until OneFS frees it: it is gone for Terraform
+	if result.State == "deleting" {
+		tflog.Info(ctx, "snapshot pending delete on the cluster, removing it from the state")
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	state, err := helper.SnapshotResourceDetailMapper(ctx, result)
 	if err != nil {
 		resp.Diagnostics.AddError(constants.ReadSnapshotErrorMessage+" with error: ", err.Error())
@@ -268,40 +283,48 @@ func (r *SnapshotResource) Update(ctx context.Context, req resource.UpdateReques
 		return
 	}
 
-	if plan.Path != state.Path {
-		resp.Diagnostics.AddError(
-			"Error editing snapshot",
-			"Path variable is not able to be updated after creation",
-		)
-		return
-	}
-
-	// Populate the Edit Parameters
+	// Populate the Edit Parameters: only what changed (the path change replaces the snapshot)
 	editVal := powerscale.V1SnapshotSnapshotExtendedExtended{}
-	if plan.Name != state.Name {
+	changed := false
+	if !plan.Name.IsUnknown() && !plan.Name.Equal(state.Name) {
 		editVal.Name = plan.Name.ValueStringPointer()
-		state.Name = plan.Name
+		changed = true
 	}
-	if plan.Expires != state.Expires {
+	// the expiry only moves when set_expires changes (a rename keeps it); after an import set_expires is null, as it
+	// cannot be read back: the configured value is then recorded without moving the expiry the snapshot has
+	if !plan.SetExpires.IsNull() && !plan.SetExpires.IsUnknown() && !state.SetExpires.IsNull() && !plan.SetExpires.Equal(state.SetExpires) {
 		expire, err := helper.CalclulateExpire(plan.SetExpires.ValueString())
 		if err != nil {
-			resp.Diagnostics.AddError(
-				"Error editing snapshot",
-				err.Error(),
-			)
+			resp.Diagnostics.AddError("Error editing snapshot", err.Error())
+			return
 		}
 		editVal.Expires = &expire
+		changed = true
 	}
-	err := helper.ModifySnapshot(ctx, r.client, state.ID.ValueString(), editVal)
+	if changed {
+		err := helper.ModifySnapshot(ctx, r.client, state.ID.ValueString(), editVal)
+		if err != nil {
+			errStr := constants.UpdateSnapshotErrorMessage + " with error: "
+			message := helper.GetErrorString(err, errStr)
+			resp.Diagnostics.AddError(
+				"Error editing snapshot",
+				message,
+			)
+			return
+		}
+	}
+	result, err := helper.GetSpecificSnapshot(ctx, r.client, state.ID.ValueString())
 	if err != nil {
-		errStr := constants.UpdateSnapshotErrorMessage + " with error: "
-		message := helper.GetErrorString(err, errStr)
-		resp.Diagnostics.AddError(
-			"Error editing snapshot",
-			message,
-		)
+		resp.Diagnostics.AddError("Error editing snapshot",
+			helper.GetErrorString(err, constants.ReadSnapshotErrorMessage+" with error: "))
 		return
 	}
+	newState, err := helper.SnapshotResourceDetailMapper(ctx, result)
+	if err != nil {
+		resp.Diagnostics.AddError(constants.ReadSnapshotErrorMessage+" with error: ", err.Error())
+		return
+	}
+	state = &newState
 	state.SetExpires = plan.SetExpires
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
@@ -321,7 +344,7 @@ func (r *SnapshotResource) Delete(ctx context.Context, req resource.DeleteReques
 
 	deleteParam := r.client.PscaleOpenAPIClient.SnapshotApi.DeleteSnapshotv1SnapshotSnapshot(ctx, data.ID.ValueString())
 	_, err := deleteParam.Execute()
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		errStr := constants.DeleteSnapshotErrorMessage + " with error: "
 		message := helper.GetErrorString(err, errStr)
 		resp.Diagnostics.AddError(
@@ -333,5 +356,44 @@ func (r *SnapshotResource) Delete(ctx context.Context, req resource.DeleteReques
 
 // ImportState imports the resource state.
 func (r *SnapshotResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
+	result, err := helper.GetSpecificSnapshot(ctx, r.client, req.ID)
+	if err != nil {
+		resp.Diagnostics.AddError("Error importing snapshot",
+			helper.GetErrorString(err, constants.ReadSnapshotErrorMessage+" with error: "))
+		return
+	}
+	state, err := helper.SnapshotResourceDetailMapper(ctx, result)
+	if err != nil {
+		resp.Diagnostics.AddError(constants.ReadSnapshotErrorMessage+" with error: ", err.Error())
+		return
+	}
+	// set_expires is relative to the apply that set it: only "Never" can be told from the cluster
+	state.SetExpires = types.StringNull()
+	if state.Expires.ValueInt64() == 0 {
+		state.SetExpires = types.StringValue("Never")
+	}
+	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
+}
+
+// setExpiresDefault plans set_expires: Never for a new snapshot left without one (OneFS default), and the recorded
+// value for an existing snapshot whose configuration leaves it out, so that its expiry is kept.
+type setExpiresDefault struct{}
+
+func (m setExpiresDefault) Description(_ context.Context) string {
+	return "Defaults to Never at creation; left out of the configuration, the recorded value is kept."
+}
+
+func (m setExpiresDefault) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m setExpiresDefault) PlanModifyString(_ context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if !req.ConfigValue.IsNull() {
+		return
+	}
+	if req.State.Raw.IsNull() {
+		resp.PlanValue = types.StringValue("Never")
+		return
+	}
+	resp.PlanValue = req.StateValue
 }
