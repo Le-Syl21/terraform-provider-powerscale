@@ -32,6 +32,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listplanmodifier"
@@ -98,6 +99,20 @@ func (r *AccessZoneResource) Schema(ctx context.Context, req resource.SchemaRequ
 				Computed:            true,
 				PlanModifiers:       []planmodifier.Int64{int64planmodifier.UseStateForUnknown()},
 				Validators:          []validator.Int64{int64validator.Between(0, math.MaxInt32)},
+			},
+			"quota_zone_aware": schema.BoolAttribute{
+				Description:         "Zone administrators manage the quotas within the zone, and the quotas of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (isi cluster config --zone-aware-default), false out of the box.",
+				MarkdownDescription: "Zone administrators manage the quotas within the zone, and the quotas of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (`isi cluster config modify --zone-aware-default`), `false` out of the box.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
+			},
+			"snapshot_zone_aware": schema.BoolAttribute{
+				Description:         "Zone administrators manage the snapshots within the zone, and the snapshots of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (isi cluster config --zone-aware-default), false out of the box.",
+				MarkdownDescription: "Zone administrators manage the snapshots within the zone, and the snapshots of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (`isi cluster config modify --zone-aware-default`), `false` out of the box.",
+				Optional:            true,
+				Computed:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 			},
 			"create_path": schema.BoolAttribute{
 				Description:         "Create the base directory (path) when it does not exist. Defaults to false, as in OneFS: the directory must then exist. Sent with a path change too; not read back from OneFS.",
@@ -321,6 +336,11 @@ func (r *AccessZoneResource) Create(ctx context.Context, req resource.CreateRequ
 		state.CustomAuthProviders = state.AuthProviders
 	}
 	state.CreatePath, state.ForceOverlap = plan.CreatePath, plan.ForceOverlap
+	if !resp.Diagnostics.HasError() {
+		// the zone exists: a failure here keeps it in the state, with what OneFS has
+		resp.Diagnostics.Append(helper.SetZoneAwareness(ctx, r.client, state.Name.ValueString(), plan, nil)...)
+	}
+	resp.Diagnostics.Append(helper.ReadZoneAwareness(ctx, r.client, &state)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
@@ -363,6 +383,10 @@ func (r *AccessZoneResource) Read(ctx context.Context, req resource.ReadRequest,
 	state.CustomAuthProviders = customAuthProviders
 	// Request options OneFS does not return: keep them (false for a state written before they existed).
 	state.CreatePath, state.ForceOverlap = keepRequestOption(plan.CreatePath), keepRequestOption(plan.ForceOverlap)
+	resp.Diagnostics.Append(helper.ReadZoneAwareness(ctx, r.client, &state)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	// Save updated plan into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -450,6 +474,9 @@ func (r *AccessZoneResource) Update(ctx context.Context, req resource.UpdateRequ
 		}
 		// renamed but providers not applied: record the zone under its new name below
 	}
+	if !resp.Diagnostics.HasError() {
+		resp.Diagnostics.Append(helper.SetZoneAwareness(ctx, r.client, plan.Name.ValueString(), plan, state)...)
+	}
 
 	result, err := helper.GetAllAccessZones(ctx, r.client)
 	if err != nil {
@@ -472,6 +499,7 @@ func (r *AccessZoneResource) Update(ctx context.Context, req resource.UpdateRequ
 		finalState.CustomAuthProviders = finalState.AuthProviders
 	}
 	finalState.CreatePath, finalState.ForceOverlap = plan.CreatePath, plan.ForceOverlap
+	resp.Diagnostics.Append(helper.ReadZoneAwareness(ctx, r.client, &finalState)...)
 	// Save updated data into Terraform state
 	resp.Diagnostics.Append(resp.State.Set(ctx, &finalState)...)
 }
@@ -521,6 +549,7 @@ func (r *AccessZoneResource) ImportState(ctx context.Context, req resource.Impor
 	state.CustomAuthProviders = state.AuthProviders
 	// Request options OneFS does not return: an imported zone starts with the defaults.
 	state.CreatePath, state.ForceOverlap = types.BoolValue(false), types.BoolValue(false)
+	resp.Diagnostics.Append(helper.ReadZoneAwareness(ctx, r.client, &state)...)
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return

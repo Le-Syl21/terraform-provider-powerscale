@@ -622,7 +622,7 @@ func (r *QuotaResource) Update(ctx context.Context, request resource.UpdateReque
 		ThresholdsOn:      helper.ValueToPointer[string](quotaPlan.ThresholdsOn),
 	}
 
-	err := helper.UpdateQuota(ctx, r.client, quotaID, quotaToUpdate, quotaState.Linked.ValueBool())
+	err := helper.UpdateQuota(ctx, r.client, quotaID, quotaToUpdate, quotaState.Linked.ValueBool(), quotaState.Zone.ValueString())
 	if err != nil {
 		errStr := constants.UpdateQuotaErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
@@ -744,7 +744,7 @@ func (r QuotaResource) Delete(ctx context.Context, request resource.DeleteReques
 	tflog.Debug(ctx, "calling delete quota on pscale client", map[string]interface{}{
 		"QuotaID": quotaID,
 	})
-	err := helper.DeleteQuota(ctx, r.client, quotaID)
+	err := helper.DeleteQuota(ctx, r.client, quotaID, quotaState.Zone.ValueString())
 	if err != nil {
 		errStr := constants.DeleteQuotaErrorMsg + "with error: "
 		message := helper.GetErrorString(err, errStr)
