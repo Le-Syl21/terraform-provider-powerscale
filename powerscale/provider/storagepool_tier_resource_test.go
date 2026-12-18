@@ -95,7 +95,7 @@ func TestAccStoragepoolTierResourceMockErr(t *testing.T) {
 					if FunctionMocker != nil {
 						FunctionMocker.Release()
 					}
-					FunctionMocker = mockey.Mock(helper.ReadStoragepoolTier).Return(diags).Build()
+					FunctionMocker = mockey.Mock(helper.ReadStoragepoolTier).Return(true, diags).Build()
 				},
 				Config:      ProviderConfig + StoragepoolTierResourceConfig,
 				ExpectError: regexp.MustCompile(`.*mock error*.`),
@@ -130,7 +130,7 @@ func TestAccStoragepoolTierResourceImportMockErr(t *testing.T) {
 					if FunctionMocker != nil {
 						FunctionMocker.Release()
 					}
-					FunctionMocker = mockey.Mock(helper.ReadStoragepoolTier).Return(diags).Build()
+					FunctionMocker = mockey.Mock(helper.ReadStoragepoolTier).Return(true, diags).Build()
 				},
 				Config:            ProviderConfig + StoragepoolTierResourceConfig,
 				ResourceName:      "powerscale_storagepool_tier.example",

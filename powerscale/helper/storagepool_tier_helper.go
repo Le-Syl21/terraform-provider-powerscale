@@ -156,12 +156,14 @@ func UpdateStoragepoolTier(ctx context.Context, client *client.Client, editValue
 	return diags
 }
 
-// ReadStoragepoolTier reads a particular storagepool tier from the list of storagepool tiers
-func ReadStoragepoolTier(ctx context.Context, client *client.Client, state *models.StoragepoolTierResourceModel) diag.Diagnostics {
-	var diags diag.Diagnostics
-
+// ReadStoragepoolTier reads a particular storagepool tier from the list of storagepool tiers.
+// found is false when the tier no longer exists on the cluster.
+func ReadStoragepoolTier(ctx context.Context, client *client.Client, state *models.StoragepoolTierResourceModel) (found bool, diags diag.Diagnostics) {
 	checkParam := client.PscaleOpenAPIClient.StoragepoolApi.GetStoragepoolv16StoragepoolTier(ctx, strconv.FormatInt(state.Id.ValueInt64(), 10))
 	storagepoolTiers, _, err := checkParam.Execute()
+	if IsNotFound(err) {
+		return false, diags
+	}
 	if err != nil {
 		errStr := constants.ReadStoragepoolTierErrorMsg + "with error: "
 		message := GetErrorString(err, errStr)
@@ -169,7 +171,7 @@ func ReadStoragepoolTier(ctx context.Context, client *client.Client, state *mode
 			"Error reading storagepool tier",
 			message,
 		)
-		return diags
+		return true, diags
 	}
 
 	var v = storagepoolTiers.Tiers[0]
@@ -194,10 +196,10 @@ func ReadStoragepoolTier(ctx context.Context, client *client.Client, state *mode
 			"Error copying fields of storagepool Tier resource",
 			err.Error(),
 		)
-		return diags
+		return true, diags
 	}
 	state.TransferLimitPct = types.Int32Value(storagepoolTier.TransferLimitPct)
-	return diags
+	return true, diags
 }
 
 // GetStoragepoolTierByID retrieves storagepool tier by id.
