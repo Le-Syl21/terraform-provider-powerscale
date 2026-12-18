@@ -95,6 +95,14 @@ func TfFloat32NN(in *float32) types.Float32 {
 	return types.Float32Value(*in)
 }
 
+// TfFloat32 - Converts *float32 to types.Float32, returns null if input is nil.
+func TfFloat32(in *float32) types.Float32 {
+	if in == nil {
+		return types.Float32Null()
+	}
+	return types.Float32Value(*in)
+}
+
 // TfObject - Converts input using the transform transform function, returns empty output if input is nil.
 func TfObject[tfT any, jT any](in *jT, transform func(jT) tfT) tfT {
 	if in == nil {
