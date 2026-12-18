@@ -33,6 +33,9 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-log/tflog"
@@ -74,6 +77,15 @@ func (r *QuotaResource) Configure(ctx context.Context, req resource.ConfigureReq
 // Metadata describes the resource arguments.
 func (r *QuotaResource) Metadata(ctx context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
 	resp.TypeName = req.ProviderTypeName + "_quota"
+}
+
+// personaModifiers keep the persona OneFS resolved (it never changes for a quota: OneFS cannot move a quota to
+// another user or group) and replace the quota when the configuration names another identity. OneFS may return an
+// Active Directory account in another form than the configured one, which is the same identity.
+var personaModifiers = []planmodifier.String{
+	stringplanmodifier.UseStateForUnknown(),
+	stringplanmodifier.RequiresReplaceIf(helper.ChangedIdentityPersona,
+		"The quota is replaced when its persona changes.", "The quota is replaced when its persona changes."),
 }
 
 // Schema describes the resource arguments.
@@ -208,24 +220,35 @@ func (r *QuotaResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 				Validators: []validator.String{stringvalidator.RegexMatches(
 					regexp.MustCompile(`^/ifs$|^/ifs/`), "must begin with /ifs",
 				)},
+				// OneFS cannot move a quota to another path
+				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"type": schema.StringAttribute{
 				Description:         "The type of quota.",
 				MarkdownDescription: "The type of quota.",
 				Required:            true,
 				Validators:          []validator.String{stringvalidator.OneOf("directory", "user", "group", "default-directory", "default-user", "default-group")},
+				PlanModifiers:       []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"include_snapshots": schema.BoolAttribute{
 				Description:         "If true, quota governs snapshot data as well as head data.",
 				MarkdownDescription: "If true, quota governs snapshot data as well as head data.",
 				Required:            true,
+				PlanModifiers:       []planmodifier.Bool{boolplanmodifier.RequiresReplace()},
 			},
 
 			// Optional and cannot be updated
 			"zone": schema.StringAttribute{
-				Description:         "Optional named zone to use for user and group resolution.",
-				MarkdownDescription: "Optional named zone to use for user and group resolution.",
+				Description:         "Optional named zone. The quota path must lie within that access zone, which is also used for user and group resolution.",
+				MarkdownDescription: "Optional named zone. The quota path must lie within that access zone, which is also used for user and group resolution.",
 				Optional:            true,
+				Computed:            true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					// leaving the zone out, or naming the zone the quota is already in, keeps the quota
+					stringplanmodifier.RequiresReplaceIf(helper.ChangedWhenBothSet,
+						"The quota is replaced when its zone changes.", "The quota is replaced when its zone changes."),
+				},
 			},
 			"persona": schema.SingleNestedAttribute{
 				Description:         "Specifies the persona of the file group. persona is required for user and group type.",
@@ -237,16 +260,25 @@ func (r *QuotaResource) Schema(ctx context.Context, req resource.SchemaRequest, 
 						MarkdownDescription: "Specifies the serialized form of a persona, which can be 'UID:0', 'USER:name', 'GID:0', 'GROUP:wheel', or 'SID:S-1-1'.",
 						Optional:            true,
 						Computed:            true,
+						PlanModifiers:       personaModifiers,
 					},
 					"name": schema.StringAttribute{
 						Description:         "Specifies the persona name, which must be combined with a type.",
 						MarkdownDescription: "Specifies the persona name, which must be combined with a type.",
 						Optional:            true,
+						Computed:            true,
+						PlanModifiers:       personaModifiers,
 					},
 					"type": schema.StringAttribute{
 						Description:         "Specifies the type of persona, which must be combined with a name.",
 						MarkdownDescription: "Specifies the type of persona, which must be combined with a name.",
 						Optional:            true,
+						Computed:            true,
+						PlanModifiers: []planmodifier.String{
+							stringplanmodifier.UseStateForUnknown(),
+							stringplanmodifier.RequiresReplaceIf(helper.ChangedWhenBothSet,
+								"The quota is replaced when its persona changes.", "The quota is replaced when its persona changes."),
+						},
 					},
 				},
 			},
@@ -470,23 +502,19 @@ func (r *QuotaResource) model(createdQuota powerscale.V12QuotaQuotaExtended,
 		Linked:           types.BoolValue(createdQuota.Linked),
 		Notifications:    types.StringValue(createdQuota.Notifications),
 		Path:             types.StringValue(createdQuota.Path),
-		Persona: helper.Object(models.V1AuthAccessAccessItemFileGroup{
-			ID:   helper.TfString(createdQuota.Persona.Id),
-			Name: helper.TfString(createdQuota.Persona.Name),
-			Type: helper.TfString(createdQuota.Persona.Type),
-		}),
-		Ready:          types.BoolValue(createdQuota.Ready),
-		ReductionRatio: helper.TfFloat32NN(createdQuota.ReductionRatio),
+		Persona:          quotaPersona(quotaPlan.Persona, createdQuota.Persona),
+		Ready:            types.BoolValue(createdQuota.Ready),
+		ReductionRatio:   helper.TfFloat32NN(createdQuota.ReductionRatio),
 		Thresholds: helper.Object(models.QuotaThresholdRs{
-			Advisory:             helper.TfInt64NN(&createdQuota.Thresholds.Advisory),
+			Advisory:             absoluteThreshold(createdQuota.Thresholds.Advisory, createdQuota.Thresholds.PercentAdvisory),
 			AdvisoryExceeded:     helper.TfBoolNN(&createdQuota.Thresholds.AdvisoryExceeded),
 			AdvisoryLastExceeded: helper.TfInt64NN(&createdQuota.Thresholds.AdvisoryLastExceeded),
 			Hard:                 helper.TfInt64NN(&createdQuota.Thresholds.Hard),
 			HardExceeded:         helper.TfBoolNN(&createdQuota.Thresholds.HardExceeded),
 			HardLastExceeded:     helper.TfInt64NN(&createdQuota.Thresholds.HardLastExceeded),
-			PercentAdvisory:      helper.TfFloat32NN(createdQuota.Thresholds.PercentAdvisory),
-			PercentSoft:          helper.TfFloat32NN(createdQuota.Thresholds.PercentSoft),
-			Soft:                 helper.TfInt64NN(&createdQuota.Thresholds.Soft),
+			PercentAdvisory:      helper.TfFloat32(createdQuota.Thresholds.PercentAdvisory),
+			PercentSoft:          helper.TfFloat32(createdQuota.Thresholds.PercentSoft),
+			Soft:                 absoluteThreshold(createdQuota.Thresholds.Soft, createdQuota.Thresholds.PercentSoft),
 			SoftExceeded:         helper.TfBool(&createdQuota.Thresholds.SoftExceeded),
 			SoftGrace:            helper.TfInt64(&createdQuota.Thresholds.SoftGrace),
 			SoftLastExceeded:     helper.TfInt64(&createdQuota.Thresholds.SoftLastExceeded),
@@ -516,11 +544,46 @@ func (r *QuotaResource) model(createdQuota powerscale.V12QuotaQuotaExtended,
 		Force:             quotaPlan.Force,
 		Zone:              quotaPlan.Zone,
 	}
-
-	if quotaPlan.Persona.IsNull() || createdQuota.Type == "directory" {
-		ret.Persona = helper.ObjectNull(models.V1AuthAccessAccessItemFileGroup{})
+	if ret.Zone.IsUnknown() {
+		// created without a zone: OneFS applied the System zone, the state records it as left out
+		ret.Zone = types.StringNull()
 	}
+
 	return ret
+}
+
+// quotaPersona returns the persona of a quota: each field as configured (or as already recorded), completed with what
+// OneFS resolved. The persona of a quota never changes, so a value already known stays true; OneFS may return it in
+// another form (UID:2001 for USER:name, an Active Directory name in another case or form).
+func quotaPersona(prior types.Object, got powerscale.V1AuthAccessAccessItemFileGroup) types.Object {
+	if got.Id == nil || *got.Id == "" {
+		return helper.ObjectNull(models.V1AuthAccessAccessItemFileGroup{})
+	}
+	out := models.V1AuthAccessAccessItemFileGroup{
+		ID:   helper.TfString(got.Id),
+		Name: helper.TfString(got.Name),
+		Type: helper.TfString(got.Type),
+	}
+	if !prior.IsNull() && !prior.IsUnknown() {
+		attrs := prior.Attributes()
+		keep := func(name string, resolved types.String) types.String {
+			if v, ok := attrs[name].(types.String); ok && !v.IsNull() && !v.IsUnknown() {
+				return v
+			}
+			return resolved
+		}
+		out.ID, out.Name, out.Type = keep("id", out.ID), keep("name", out.Name), keep("type", out.Type)
+	}
+	return helper.Object(out)
+}
+
+// absoluteThreshold returns an advisory or soft threshold in bytes, or null when OneFS derived it from a percentage of
+// the hard threshold: the percentage is then what the configuration holds, and the two cannot be configured together.
+func absoluteThreshold(bytes int64, percent *float32) types.Int64 {
+	if percent != nil {
+		return types.Int64Null()
+	}
+	return types.Int64Value(bytes)
 }
 
 // Update updates the resource state.
