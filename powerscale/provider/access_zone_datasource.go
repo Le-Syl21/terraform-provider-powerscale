@@ -178,6 +178,16 @@ func (d *AccessZoneDataSource) Schema(ctx context.Context, req datasource.Schema
 							MarkdownDescription: "Specifies the access zone ID on the system.",
 							Computed:            true,
 						},
+						"quota_zone_aware": schema.BoolAttribute{
+							Description:         "Zone administrators manage the quotas within the zone. OneFS 9.16 and later; null on earlier releases.",
+							MarkdownDescription: "Zone administrators manage the quotas within the zone. OneFS 9.16 and later; null on earlier releases.",
+							Computed:            true,
+						},
+						"snapshot_zone_aware": schema.BoolAttribute{
+							Description:         "Zone administrators manage the snapshots within the zone. OneFS 9.16 and later; null on earlier releases.",
+							MarkdownDescription: "Zone administrators manage the snapshots within the zone. OneFS 9.16 and later; null on earlier releases.",
+							Computed:            true,
+						},
 					},
 				},
 			},
@@ -237,6 +247,11 @@ func (d *AccessZoneDataSource) Read(ctx context.Context, req datasource.ReadRequ
 		)
 		return
 	}
+	awareness, diags := helper.ZonesAwareness(ctx, d.client)
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	fulldetail := []models.AccessZoneDetailModel{}
 	for _, vze := range result.Zones {
 		val := vze
@@ -249,6 +264,11 @@ func (d *AccessZoneDataSource) Read(ctx context.Context, req datasource.ReadRequ
 				message,
 			)
 			return
+		}
+		detail.QuotaZoneAware, detail.SnapshotZoneAware = types.BoolNull(), types.BoolNull()
+		if zone, ok := awareness[detail.ZoneID.ValueInt64()]; ok {
+			detail.QuotaZoneAware = types.BoolPointerValue(zone.QuotaZoneAware)
+			detail.SnapshotZoneAware = types.BoolPointerValue(zone.SnapshotZoneAware)
 		}
 		fulldetail = append(fulldetail, detail)
 	}
