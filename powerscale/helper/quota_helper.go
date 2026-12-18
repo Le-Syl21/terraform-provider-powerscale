@@ -20,6 +20,7 @@ package helper
 import (
 	"context"
 	powerscale "dell/powerscale-go-client"
+	"encoding/json"
 	"fmt"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/models"
@@ -45,43 +46,73 @@ func GetQuota(ctx context.Context, client *client.Client, quotaID string, zone s
 	return response, err
 }
 
+// quotaZoneAPI reports whether the quotas of a zone are changed through the OneFS 9.16 API. OneFS 9.16 introduced
+// zone-aware quotas: the earlier API finds the quotas of another zone for a read, but ignores the zone of an update
+// or a deletion and answers "Quota not found in the specified Access Zone".
+func quotaZoneAPI(client *client.Client, zone string) bool {
+	if zone == "" {
+		return false
+	}
+	version, err := client.GetOnefsVersion()
+	return err == nil && !version.IsLessThan("9.16.0")
+}
+
+// putQuota sends a quota change, in the given zone.
+func putQuota(ctx context.Context, client *client.Client, quotaID string, change powerscale.V12QuotaQuotaExtendedExtended, zone string) error {
+	if !quotaZoneAPI(client, zone) {
+		_, err := client.PscaleOpenAPIClient.QuotaApi.UpdateQuotav12QuotaQuota(ctx, quotaID).V12QuotaQuota(change).Execute()
+		return err
+	}
+	// same fields, same JSON names
+	var v27 powerscale.V27QuotaQuota
+	body, err := json.Marshal(change)
+	if err == nil {
+		err = json.Unmarshal(body, &v27)
+	}
+	if err != nil {
+		return err
+	}
+	_, err = client.PscaleOpenAPIClient.QuotaApi.UpdateQuotav27QuotaQuota(ctx, quotaID).V27QuotaQuota(v27).Zone(zone).Execute()
+	return err
+}
+
 // UpdateQuota updates quota.
-func UpdateQuota(ctx context.Context, client *client.Client, quotaID string, updatedQuota powerscale.V12QuotaQuotaExtendedExtended, linked bool) error {
+func UpdateQuota(ctx context.Context, client *client.Client, quotaID string, updatedQuota powerscale.V12QuotaQuotaExtendedExtended, linked bool, zone string) error {
 	doLink := false
 	if updatedQuota.Linked != nil && linked != *updatedQuota.Linked {
 		if *updatedQuota.Linked {
 			// if linking quota, need to update rest part at first
 			doLink = true
 		} else {
-			err := LinkQuota(ctx, client, quotaID, !linked)
+			err := LinkQuota(ctx, client, quotaID, !linked, zone)
 			if err != nil {
 				return err
 			}
 		}
 	}
 	updatedQuota.Linked = nil
-	param := client.PscaleOpenAPIClient.QuotaApi.UpdateQuotav12QuotaQuota(ctx, quotaID).V12QuotaQuota(updatedQuota)
-	_, err := param.Execute()
+	err := putQuota(ctx, client, quotaID, updatedQuota, zone)
 	if err != nil {
 		return err
 	}
 	if doLink {
-		err = LinkQuota(ctx, client, quotaID, !linked)
+		err = LinkQuota(ctx, client, quotaID, !linked, zone)
 	}
 	return err
 }
 
 // LinkQuota link or unlink quota.
-func LinkQuota(ctx context.Context, client *client.Client, quotaID string, linked bool) error {
-	param := client.PscaleOpenAPIClient.QuotaApi.UpdateQuotav12QuotaQuota(ctx, quotaID).V12QuotaQuota(powerscale.V12QuotaQuotaExtendedExtended{Linked: &linked})
-	_, err := param.Execute()
-	return err
+func LinkQuota(ctx context.Context, client *client.Client, quotaID string, linked bool, zone string) error {
+	return putQuota(ctx, client, quotaID, powerscale.V12QuotaQuotaExtendedExtended{Linked: &linked}, zone)
 }
 
 // DeleteQuota deletes quota.
-func DeleteQuota(ctx context.Context, client *client.Client, quotaID string) error {
-	param := client.PscaleOpenAPIClient.QuotaApi.DeleteQuotav12QuotaQuota(ctx, quotaID)
-	_, err := param.Execute()
+func DeleteQuota(ctx context.Context, client *client.Client, quotaID string, zone string) error {
+	if quotaZoneAPI(client, zone) {
+		_, err := client.PscaleOpenAPIClient.QuotaApi.DeleteQuotav27QuotaQuota(ctx, quotaID).Zone(zone).Execute()
+		return err
+	}
+	_, err := client.PscaleOpenAPIClient.QuotaApi.DeleteQuotav12QuotaQuota(ctx, quotaID).Execute()
 	return err
 }
 

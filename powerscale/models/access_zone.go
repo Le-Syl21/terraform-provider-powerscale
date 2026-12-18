@@ -66,6 +66,10 @@ type AccessZoneDetailModel struct {
 	UserMappingRules types.List `tfsdk:"user_mapping_rules"`
 	// Specifies the access zone ID on the system.
 	ZoneID types.Int64 `tfsdk:"zone_id"`
+	// Zone administrators manage the quotas of the zone (OneFS 9.16 and later).
+	QuotaZoneAware types.Bool `tfsdk:"quota_zone_aware"`
+	// Zone administrators manage the snapshots of the zone (OneFS 9.16 and later).
+	SnapshotZoneAware types.Bool `tfsdk:"snapshot_zone_aware"`
 }
 
 // V1AuthAccessAccessItemFileGroup IfsRestricted object.
@@ -124,4 +128,8 @@ type AccessZoneResourceModel struct {
 	UserMappingRules types.List `tfsdk:"user_mapping_rules"`
 	// Specifies the access zone ID on the system.
 	ZoneID types.Int64 `tfsdk:"zone_id"`
+	// Zone administrators manage the quotas of the zone (OneFS 9.16 and later).
+	QuotaZoneAware types.Bool `tfsdk:"quota_zone_aware"`
+	// Zone administrators manage the snapshots of the zone (OneFS 9.16 and later).
+	SnapshotZoneAware types.Bool `tfsdk:"snapshot_zone_aware"`
 }

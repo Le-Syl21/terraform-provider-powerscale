@@ -521,3 +521,95 @@ resource "powerscale_accesszone" "settings" {
 		},
 	})
 }
+
+// Zone-aware quotas (OneFS 9.16 and later): a quota in the zone is changed and deleted through the 9.16 API.
+func TestAccAccessZoneResourceZoneAware(t *testing.T) {
+	if version, err := testAccSessionClient(t).GetOnefsVersion(); err != nil || version.IsLessThan("9.16.0") {
+		t.Skip("zone-aware quotas need OneFS 9.16 or later")
+	}
+	config := func(quotaAware bool, snapshotAware bool, hard int) string {
+		return ProviderConfig + fmt.Sprintf(`
+resource "powerscale_accesszone" "aware" {
+	name                = "tfaccZoneAware"
+	groupnet            = "groupnet0"
+	path                = "/ifs/tfaccZoneAware"
+	create_path         = true
+	quota_zone_aware    = %t
+	snapshot_zone_aware = %t
+}
+resource "powerscale_filesystem" "aware" {
+	directory_path = "/ifs/tfaccZoneAware"
+	name           = "quota"
+	owner          = { name = "admin" }
+	group          = { name = "admin" }
+	depends_on     = [powerscale_accesszone.aware]
+}
+resource "powerscale_quota" "aware" {
+	path              = powerscale_filesystem.aware.full_path
+	type              = "directory"
+	zone              = powerscale_accesszone.aware.name
+	include_snapshots = false
+	thresholds        = { hard = %d }
+}
+data "powerscale_accesszone" "aware" {
+	filter {
+		names = [powerscale_accesszone.aware.name]
+	}
+	depends_on = [powerscale_quota.aware]
+}
+`, quotaAware, snapshotAware, hard)
+	}
+	zone, quota := "powerscale_accesszone.aware", "powerscale_quota.aware"
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		CheckDestroy: func(_ *terraform.State) error {
+			_, _, _ = testAccSessionClient(t).PscaleOpenAPIClient.NamespaceApi.
+				DeleteDirectory(context.Background(), "ifs/tfaccZoneAware").Recursive(true).Execute()
+			return nil
+		},
+		Steps: []resource.TestStep{
+			{
+				Config: config(true, false, 4194304),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(zone, "quota_zone_aware", "true"),
+					resource.TestCheckResourceAttr(zone, "snapshot_zone_aware", "false"),
+					resource.TestCheckResourceAttr(quota, "zone", "tfaccZoneAware"),
+					resource.TestCheckResourceAttr("data.powerscale_accesszone.aware", "access_zones_details.0.quota_zone_aware", "true"),
+				),
+			},
+			// OneFS 9.16 only finds the quota of a zone-aware zone for an update through its 9.16 API
+			{
+				Config: config(true, true, 5242880),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(zone, "snapshot_zone_aware", "true"),
+					resource.TestCheckResourceAttr(quota, "thresholds.hard", "5242880"),
+				),
+			},
+			{
+				ResourceName:            zone,
+				ImportState:             true,
+				ImportStateId:           "tfaccZoneAware",
+				ImportStateVerify:       true,
+				ImportStateVerifyIgnore: []string{"create_path", "custom_auth_providers"},
+			},
+			{
+				ResourceName: quota,
+				ImportState:  true,
+				ImportStateIdFunc: func(s *terraform.State) (string, error) {
+					return "tfaccZoneAware:" + s.RootModule().Resources[quota].Primary.ID, nil
+				},
+				ImportStateVerify: true,
+			},
+			// OneFS keeps quota_zone_aware while the zone has quotas
+			{
+				Config:      config(false, true, 5242880),
+				ExpectError: regexp.MustCompile(`Cannot disable quota_zone_aware\s+while quotas exist`),
+			},
+			{
+				Config: config(true, true, 5242880),
+				Check:  resource.TestCheckResourceAttr(zone, "quota_zone_aware", "true"),
+			},
+		},
+	})
+}
