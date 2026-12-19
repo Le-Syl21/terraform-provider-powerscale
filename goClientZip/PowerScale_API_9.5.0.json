@@ -748,15 +748,15 @@
         },
         "not_after": {
           "description": "Certificate notAfter field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid after this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "not_before": {
           "description": "Certificate notBefore field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid before this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "status": {
           "description": "Certificate validity status",
@@ -32083,15 +32083,15 @@
         },
         "not_after": {
           "description": "Certificate notAfter field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid after this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "not_before": {
           "description": "Certificate notBefore field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid before this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "status": {
           "description": "Certificate validity status",
@@ -39694,15 +39694,15 @@
         },
         "not_after": {
           "description": "Certificate notAfter field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid after this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "not_before": {
           "description": "Certificate notBefore field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid before this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "path": {
           "description": "The path the certificate was imported from.",
@@ -44048,7 +44048,7 @@
           "maximum": 2147483646,
           "minimum": 0,
           "type": "integer",
-		  "format": "int64"
+          "format": "int64"
         },
         "members": {
           "description": "Specifies the members of the group.",
@@ -84860,15 +84860,15 @@
         },
         "not_after": {
           "description": "Certificate notAfter field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid after this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "not_before": {
           "description": "Certificate notBefore field extracted from the certificate encoded as a UNIX epoch timestamp.  The certificate is not valid before this timestamp.",
-          "maximum": 2147483646,
           "minimum": 0,
-          "type": "integer"
+          "type": "integer",
+          "format": "int64"
         },
         "status": {
           "description": "Certificate validity status",
