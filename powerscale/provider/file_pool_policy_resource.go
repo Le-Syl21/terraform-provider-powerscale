@@ -304,10 +304,14 @@ func (r *FilePoolPolicyResource) Schema(ctx context.Context, req resource.Schema
 				},
 			},
 			"apply_order": schema.Int64Attribute{
-				Description:         "The order in which this policy should be applied (relative to other policies).",
-				MarkdownDescription: "The order in which this policy should be applied (relative to other policies).",
-				Optional:            true,
-				Computed:            true,
+				Description: "The order in which this policy should be applied (relative to other policies)." +
+					" OneFS keeps the orders contiguous: order n needs policies with orders 1 to n-1." +
+					" Policies created in the same apply wait up to 60 seconds for the lower orders.",
+				MarkdownDescription: "The order in which this policy should be applied (relative to other policies)." +
+					" OneFS keeps the orders contiguous: order n needs policies with orders 1 to n-1." +
+					" Policies created in the same apply wait up to 60 seconds for the lower orders.",
+				Optional: true,
+				Computed: true,
 			},
 			"description": schema.StringAttribute{
 				Description:         "A description for this File Pool Policy.",

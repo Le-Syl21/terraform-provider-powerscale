@@ -24,9 +24,11 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/constants"
 	"terraform-provider-powerscale/powerscale/models"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -182,6 +184,38 @@ func GetFilePoolPolicy(ctx context.Context, client *client.Client, policyName st
 	return &result.Policies[0], err
 }
 
+// OneFS keeps the apply orders of the file pool policies contiguous, and reorders the others when a policy is
+// added, moved or removed: policy create, update and delete take this lock so that they never overlap.
+var filePoolPolicy sync.Mutex
+
+// filePoolApplyOrderWait bounds the wait for the policies with a lower apply order: OneFS refuses order n until
+// orders 1 to n-1 exist (500 "Invalid apply order"), and in one apply they are created in no particular order.
+var filePoolApplyOrderWait = 60 * time.Second
+
+// filePoolApplyOrderGap tells whether OneFS refused an apply order that would leave a gap.
+func filePoolApplyOrderGap(err error) bool {
+	return errorSays(err, "Invalid apply order")
+}
+
+// filePoolPolicyCall runs one policy change under the lock, retrying while its apply order leaves a gap.
+func filePoolPolicyCall(ctx context.Context, call func() error) error {
+	return retryWhile(ctx, filePoolApplyOrderWait, filePoolApplyOrderGap, func() error {
+		filePoolPolicy.Lock()
+		defer filePoolPolicy.Unlock()
+		return call()
+	})
+}
+
+// filePoolPolicyError is the error message of a failed policy change, explaining an apply order gap.
+func filePoolPolicyError(err error, errStr string) string {
+	message := GetErrorString(err, errStr)
+	if filePoolApplyOrderGap(err) {
+		message += fmt.Sprintf(". OneFS keeps apply orders contiguous: apply order n needs policies with orders"+
+			" 1 to n-1, waited %s for them", filePoolApplyOrderWait)
+	}
+	return message
+}
+
 // CreateFilePoolPolicy Creates a FilePoolPolicy.
 func CreateFilePoolPolicy(ctx context.Context, client *client.Client, plan *models.FilePoolPolicyModel) (err error) {
 	policyToCreate := powerscale.V12FilepoolPolicy{
@@ -203,9 +237,12 @@ func CreateFilePoolPolicy(ctx context.Context, client *client.Client, plan *mode
 	}
 	policyToCreate.FileMatchingPattern = *matchPattern
 
-	if _, _, err := client.PscaleOpenAPIClient.FilepoolApi.CreateFilepoolv12FilepoolPolicy(ctx).V12FilepoolPolicy(policyToCreate).Execute(); err != nil {
+	if err := filePoolPolicyCall(ctx, func() error {
+		_, _, err := client.PscaleOpenAPIClient.FilepoolApi.CreateFilepoolv12FilepoolPolicy(ctx).V12FilepoolPolicy(policyToCreate).Execute()
+		return err
+	}); err != nil {
 		errStr := constants.CreateFilePoolPolicyErrorMsg + "with error: "
-		message := GetErrorString(err, errStr)
+		message := filePoolPolicyError(err, errStr)
 		return fmt.Errorf("error creating file pool policy: %s", message)
 	}
 	return
@@ -231,9 +268,12 @@ func UpdateFilePoolPolicy(ctx context.Context, client *client.Client, state *mod
 		return
 	}
 	policyToUpdate.FileMatchingPattern = matchPattern
-	if _, err := client.PscaleOpenAPIClient.FilepoolApi.UpdateFilepoolv12FilepoolPolicy(ctx, state.Name.ValueString()).V12FilepoolPolicy(policyToUpdate).Execute(); err != nil {
+	if err := filePoolPolicyCall(ctx, func() error {
+		_, err := client.PscaleOpenAPIClient.FilepoolApi.UpdateFilepoolv12FilepoolPolicy(ctx, state.Name.ValueString()).V12FilepoolPolicy(policyToUpdate).Execute()
+		return err
+	}); err != nil {
 		errStr := constants.UpdateFilePoolPolicyErrorMsg + "with error: "
-		message := GetErrorString(err, errStr)
+		message := filePoolPolicyError(err, errStr)
 		return fmt.Errorf("error updating file pool policy: %s", message)
 	}
 
@@ -242,9 +282,12 @@ func UpdateFilePoolPolicy(ctx context.Context, client *client.Client, state *mod
 
 // DeleteFilePoolPolicy Deletes a FilePoolPolicy.
 func DeleteFilePoolPolicy(ctx context.Context, client *client.Client, policyName string) error {
-	if _, err := client.PscaleOpenAPIClient.FilepoolApi.DeleteFilepoolv12FilepoolPolicy(ctx, policyName).Execute(); err != nil {
+	if err := filePoolPolicyCall(ctx, func() error {
+		_, err := client.PscaleOpenAPIClient.FilepoolApi.DeleteFilepoolv12FilepoolPolicy(ctx, policyName).Execute()
+		return err
+	}); err != nil {
 		errStr := constants.DeleteFilePoolPolicyErrorMsg + "with error: "
-		message := GetErrorString(err, errStr)
+		message := filePoolPolicyError(err, errStr)
 		return fmt.Errorf("error deleting file pool policy - %s : %s", policyName, message)
 	}
 	return nil

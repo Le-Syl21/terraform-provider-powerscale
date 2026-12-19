@@ -23,6 +23,7 @@ import (
 	"sync"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/models"
+	"time"
 )
 
 // DeleteSmbShare delete smb share.
@@ -33,13 +34,24 @@ func DeleteSmbShare(ctx context.Context, client *client.Client, shareID string, 
 	if zone != nil {
 		param = param.Zone(*zone)
 	}
-	_, err := param.Execute()
-	return err
+	return retryWhile(ctx, smbShareBusyWait, smbShareBusy, func() error {
+		_, err := param.Execute()
+		return err
+	})
 }
 
 // OneFS refuses concurrent changes to the share configuration (409 conflict, or 500 "Conflict updating
 // share(s): Device busy"): share create, update and delete, and the share settings update, take this lock.
 var smbShare sync.Mutex
+
+// smbShareBusyWait bounds the retries of a share change that OneFS refuses as busy: the lock only orders the
+// changes of this provider, not those made at the same time from the web UI, the CLI or another client.
+var smbShareBusyWait = 30 * time.Second
+
+// smbShareBusy tells whether OneFS refused a share change because another change was in progress.
+func smbShareBusy(err error) bool {
+	return errorSays(err, "Device busy")
+}
 
 // CreateSmbShare create smb share.
 func CreateSmbShare(ctx context.Context, client *client.Client, share powerscale.V7SmbShare) (*powerscale.Createv12SmbShareResponse, error) {
@@ -49,7 +61,11 @@ func CreateSmbShare(ctx context.Context, client *client.Client, share powerscale
 	if share.Zone != nil {
 		param = param.Zone(*(share.Zone))
 	}
-	shareID, _, err := param.Execute()
+	var shareID *powerscale.Createv12SmbShareResponse
+	err := retryWhile(ctx, smbShareBusyWait, smbShareBusy, func() (err error) {
+		shareID, _, err = param.Execute()
+		return err
+	})
 	return shareID, err
 }
 
@@ -72,8 +88,10 @@ func UpdateSmbShare(ctx context.Context, client *client.Client, shareID string, 
 	if shareToUpdate.Zone != nil {
 		updateParam = updateParam.Zone(*zone)
 	}
-	_, err := updateParam.Execute()
-	return err
+	return retryWhile(ctx, smbShareBusyWait, smbShareBusy, func() error {
+		_, err := updateParam.Execute()
+		return err
+	})
 }
 
 // ListSmbShares update smb share.

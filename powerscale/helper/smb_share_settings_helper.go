@@ -49,8 +49,10 @@ func UpdateSmbShareSettings(ctx context.Context, client *client.Client, v7SmbSet
 	if zone != "" {
 		updateParam = updateParam.Zone(zone)
 	}
-	_, err := updateParam.Execute()
-	return err
+	return retryWhile(ctx, smbShareBusyWait, smbShareBusy, func() error {
+		_, err := updateParam.Execute()
+		return err
+	})
 }
 
 // FilterSmbShareSettings filter smb share settings.
