@@ -107,6 +107,7 @@ func SetupReplication() string {
         "head -c 10000000 /dev/urandom > /ifs/terraformAT/source/large_file.dat",
         "mkdir -p /ifs/terraformAT/target",
 		" isi sync settings modify --service=on",
+		"isi sync settings modify --encryption-required=false",
 		"isi sync rules create bandwidth 00:00-23:59 X-S 129",
 		"echo 'confirm create policy' | isi sync policies create --name=TerraformPolicy --source-root-path=/ifs/terraformAT/source/ --target-host=%s --target-path=/ifs/terraformAT/target/ --action=sync",
 		"sleep 10",
@@ -117,10 +118,11 @@ func SetupReplication() string {
     provisioner "remote-exec" {
       when = destroy
       inline = [
-        "rm -rf /ifs/terraform",
+        "rm -rf /ifs/terraformAT",
         "echo 'yes' | isi sync rules delete bw-0",
 		"echo 'yes' | isi sync job cancel --all",
 		"echo 'yes' | isi sync pol rm --all",
+		"isi sync settings modify --encryption-required=true",
       ]
       `+connection+`
     }

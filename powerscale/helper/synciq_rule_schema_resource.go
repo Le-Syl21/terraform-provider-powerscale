@@ -21,8 +21,10 @@ import (
 // SyncIQRulesResourceSchema defines the schema for the syncIQ Replication Rule resource.
 func SyncIQRulesResourceSchema(ctx context.Context) schema.Schema {
 	return schema.Schema{
-		Description:         "This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array.",
-		MarkdownDescription: "This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array.",
+		Description: "This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array." +
+			" Destroying the resource deletes every performance rule of the cluster.",
+		MarkdownDescription: "This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array." +
+			" Destroying the resource deletes every performance rule of the cluster.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description:         "Resource ID.",
