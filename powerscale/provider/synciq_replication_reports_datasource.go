@@ -52,10 +52,12 @@ func (d *ReplicationReportDataSource) Metadata(ctx context.Context, req datasour
 // Schema describes the data source arguments.
 func (d *ReplicationReportDataSource) Schema(ctx context.Context, req datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
+		Description:         "This datasource is used to query the SyncIQ Replication Reports from PowerScale array. A report describes one run of a SyncIQ policy on the source cluster. The information fetched from this datasource can be used for getting the details or for further processing in resource block.",
+		MarkdownDescription: "This datasource is used to query the SyncIQ Replication Reports from PowerScale array. A report describes one run of a SyncIQ policy on the source cluster. The information fetched from this datasource can be used for getting the details or for further processing in resource block.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description:         "Unique identifier of the network pool instance.",
-				MarkdownDescription: "Unique identifier of the network pool instance.",
+				Description:         "Identifier of the data source.",
+				MarkdownDescription: "Identifier of the data source.",
 				Computed:            true,
 			},
 			"replication_reports": schema.ListNestedAttribute{

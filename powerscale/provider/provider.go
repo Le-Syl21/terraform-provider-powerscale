@@ -31,6 +31,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
+	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
@@ -39,7 +40,10 @@ import (
 )
 
 // Ensure PscaleProvider satisfies various provider interfaces.
-var _ provider.Provider = &PscaleProvider{}
+var (
+	_ provider.Provider            = &PscaleProvider{}
+	_ provider.ProviderWithActions = &PscaleProvider{}
+)
 
 // PscaleProvider defines the provider implementation.
 type PscaleProvider struct {
@@ -224,6 +228,7 @@ func (p *PscaleProvider) Configure(ctx context.Context, req provider.ConfigureRe
 	// client configuration for data sources and resources
 	resp.DataSourceData = pscaleClient
 	resp.ResourceData = pscaleClient
+	resp.ActionData = pscaleClient
 }
 
 // Resources describes the provider resources.
@@ -282,6 +287,14 @@ func (p *PscaleProvider) Resources(ctx context.Context) []func() resource.Resour
 		NewNfsAliasResource,
 		NewSyncIQReplicationJobResource,
 		NewStoragepoolTierResource,
+	}
+}
+
+// Actions defines the actions implemented in the provider.
+func (p *PscaleProvider) Actions(_ context.Context) []func() action.Action {
+	return []func() action.Action{
+		NewSyncIQTargetBreakAction,
+		NewSyncIQPolicyResetAction,
 	}
 }
 
