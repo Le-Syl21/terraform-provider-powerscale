@@ -50,3 +50,13 @@ func ChangedIdentityPersona(_ context.Context, req planmodifier.StringRequest, r
 func SameIdentityName(a, b string) bool {
 	return canonicalPersona(a) == canonicalPersona(b)
 }
+
+// ChangedSinceCreate asks for a replace when a value only sent at creation changes, such as the path of a
+// certificate file. OneFS never returns it: after an import the state has none, and the configured value is
+// adopted without a replace.
+func ChangedSinceCreate(_ context.Context, req planmodifier.StringRequest, resp *stringplanmodifier.RequiresReplaceIfFuncResponse) {
+	if req.StateValue.IsNull() || req.StateValue.IsUnknown() || req.PlanValue.IsUnknown() {
+		return
+	}
+	resp.RequiresReplace = req.PlanValue.ValueString() != req.StateValue.ValueString()
+}

@@ -39,6 +39,7 @@ var (
 	_ resource.Resource                = &SyncIQPeerCertificateResource{}
 	_ resource.ResourceWithConfigure   = &SyncIQPeerCertificateResource{}
 	_ resource.ResourceWithImportState = &SyncIQPeerCertificateResource{}
+	_ resource.ResourceWithModifyPlan  = &SyncIQPeerCertificateResource{}
 )
 
 // NewSyncIQPeerCertificateResource creates a new resource.
@@ -71,12 +72,17 @@ func (r *SyncIQPeerCertificateResource) Schema(ctx context.Context, req resource
 			},
 			"path": schema.StringAttribute{
 				Description: "Local path (on the PowerScale filesystem) to the certificate that is to be imported." +
-					" This resource will be recreated if the value of this field is changed.",
+					" This resource will be recreated if the value of this field is changed." +
+					" Needed to create the certificate; OneFS does not return it, so it is empty after an import" +
+					" and a configured value is then adopted without a replace.",
 				MarkdownDescription: "Local path (on the PowerScale filesystem) to the certificate that is to be imported." +
-					" This resource will be recreated if the value of this field is changed.",
-				Required: true,
+					" This resource will be recreated if the value of this field is changed." +
+					" Needed to create the certificate; OneFS does not return it, so it is empty after an import" +
+					" and a configured value is then adopted without a replace.",
+				Optional: true,
+				// required on create (ModifyPlan); never returned by OneFS, so adopted after an import
 				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.RequiresReplace(),
+					stringplanmodifier.RequiresReplaceIf(helper.ChangedSinceCreate, "A new file replaces the certificate.", "A new file replaces the certificate."),
 				},
 			},
 			"name": schema.StringAttribute{
@@ -134,7 +140,7 @@ func (r *SyncIQPeerCertificateResource) Create(ctx context.Context, req resource
 	id, err := helper.CreatePeerCert(ctx, r.client, powerscale.V7CertificateAuthorityItem{
 		Name:            helper.GetKnownStringPointer(plan.Name),
 		Description:     helper.GetKnownStringPointer(plan.Description),
-		CertificatePath: plan.Path,
+		CertificatePath: plan.Path.ValueString(),
 	})
 
 	if err != nil {
@@ -154,7 +160,7 @@ func (r *SyncIQPeerCertificateResource) Create(ctx context.Context, req resource
 }
 
 // get state.
-func (r *SyncIQPeerCertificateResource) get(ctx context.Context, id, path string) (models.SyncIQPeerCertificateResource, error) {
+func (r *SyncIQPeerCertificateResource) get(ctx context.Context, id string, path types.String) (models.SyncIQPeerCertificateResource, error) {
 	certResp, err := helper.ReadPeerCert(ctx, r.client, id)
 	if err != nil {
 		errStr := "Could not read syncIQ Peer Certificate with error: "
@@ -220,7 +226,7 @@ func (r *SyncIQPeerCertificateResource) Update(ctx context.Context, req resource
 	}
 
 	// read the certificate
-	state, err := r.get(ctx, oldState.ID.ValueString(), oldState.Path)
+	state, err := r.get(ctx, oldState.ID.ValueString(), plan.Path)
 	if err != nil {
 		resp.Diagnostics.AddError("Failed to get SyncIQ Peer Certificate after update", err.Error())
 		return
@@ -242,7 +248,7 @@ func (r *SyncIQPeerCertificateResource) Delete(ctx context.Context, req resource
 
 	// delete cert
 	err := helper.DeletePeerCert(ctx, r.client, state.ID.ValueString())
-	if err != nil {
+	if err != nil && !helper.IsNotFound(err) {
 		resp.Diagnostics.AddError("Failed to delete SyncIQ Peer Certificate", err.Error())
 		return
 	}
@@ -268,9 +274,13 @@ func (r *SyncIQPeerCertificateResource) ImportState(ctx context.Context, req res
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), cert.Id)...)
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), cert.Name)...)
 			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("description"), cert.Description)...)
-			resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("path"), "/dummy")...)
 			return
 		}
 	}
 	resp.Diagnostics.AddError("Could not find syncIQ peer certificate", fmt.Sprintf("Could not find syncIQ peer certificate with name %s", name))
+}
+
+// ModifyPlan refuses a creation without a certificate path.
+func (r *SyncIQPeerCertificateResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	requireOnCreate(ctx, req, resp, "SyncIQ peer certificate", "path")
 }

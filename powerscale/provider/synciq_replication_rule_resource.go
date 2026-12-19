@@ -134,9 +134,20 @@ func (d *SyncIQRuleResource) Update(ctx context.Context, req resource.UpdateRequ
 	resp.Diagnostics.Append(resp.State.Set(ctx, stateF)...)
 }
 
-// Delete implements resource.Resource.
+// Delete removes every performance rule: the resource manages the whole rule set, and leaving the rules active
+// after a destroy would keep limiting the replication jobs.
 func (d *SyncIQRuleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	resp.State.RemoveResource(ctx)
+	rules, err := helper.GetAllSyncIQRules(ctx, d.client)
+	if err != nil {
+		resp.Diagnostics.AddError("Error reading all syncIQ rules", helper.GetErrorString(err, constants.APIErrorMessage))
+		return
+	}
+	for _, r := range rules.Rules {
+		id := r.GetId()
+		if err := helper.DeleteSyncIQRule(ctx, d.client, id); err != nil && !helper.IsNotFound(err) {
+			resp.Diagnostics.AddError("Error deleting syncIQ rule with ID "+id, helper.GetErrorString(err, constants.APIErrorMessage))
+		}
+	}
 }
 
 // update updates all supported synciq rule stacks

@@ -20,8 +20,10 @@ package helper
 import (
 	"context"
 	powerscale "dell/powerscale-go-client"
+	"fmt"
 	"net/http"
 	"terraform-provider-powerscale/client"
+	"time"
 )
 
 // GetSyncIQReplicationJob get syncIQ replication job.
@@ -63,5 +65,80 @@ func DeleteSyncIQReplicationJob(ctx context.Context, client *client.Client, jobI
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
 		return nil // already deleted
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	return waitSyncIQReplicationJobGone(ctx, client, jobID)
+}
+
+// syncIQJobCancelWait bounds the wait for a canceled job to stop.
+var syncIQJobCancelWait = 5 * time.Minute
+
+// waitSyncIQReplicationJobGone waits for a canceled job to stop. OneFS cancels in the background, and refuses to
+// delete the policy of a job that still runs ("has an active job and cannot be deleted").
+func waitSyncIQReplicationJobGone(ctx context.Context, client *client.Client, jobID string) error {
+	deadline := time.Now().Add(syncIQJobCancelWait)
+	for {
+		_, httpResp, err := GetSyncIQReplicationJob(ctx, client, jobID)
+		if httpResp != nil && httpResp.StatusCode == http.StatusNotFound {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("the job of policy %s is still running %s after it was canceled", jobID, syncIQJobCancelWait)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(3 * time.Second):
+		}
+	}
+}
+
+// syncIQJobStateWait bounds the wait for a paused or resumed job to reach its new state.
+var syncIQJobStateWait = 2 * time.Minute
+
+// SetSyncIQReplicationJobState pauses or resumes a job and waits until OneFS reports the new state. OneFS applies
+// the request in the background, and drops it when the job has not really started yet (it is listed as running
+// while the scheduler starts it): the request is sent again every 10 s until the job reaches the state. A job that
+// ends meanwhile (404) is not an error.
+func SetSyncIQReplicationJobState(ctx context.Context, client *client.Client, jobID, want string) error {
+	deadline := time.Now().Add(syncIQJobStateWait)
+	var sent time.Time
+	for {
+		if time.Since(sent) >= 10*time.Second {
+			resp, err := UpdateSyncIQReplicationJob(ctx, client, jobID, powerscale.V1SyncJobExtendedExtended{State: want})
+			if resp != nil && resp.StatusCode == http.StatusNotFound && !sent.IsZero() {
+				return nil
+			}
+			if err != nil {
+				return err
+			}
+			sent = time.Now()
+		}
+		jobs, httpResp, err := GetSyncIQReplicationJob(ctx, client, jobID)
+		if httpResp != nil && httpResp.StatusCode == http.StatusNotFound {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		got := ""
+		if len(jobs.Jobs) > 0 {
+			got = jobs.Jobs[0].State
+		}
+		if got == want {
+			return nil
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("the job of policy %s is %q, still not %q after %s", jobID, got, want, syncIQJobStateWait)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
 }

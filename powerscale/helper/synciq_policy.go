@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"terraform-provider-powerscale/client"
 	"terraform-provider-powerscale/powerscale/models"
+	"time"
 
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -81,6 +82,40 @@ func CreateSyncIQPolicy(ctx context.Context, client *client.Client, policy power
 func DeleteSyncIQPolicy(ctx context.Context, client *client.Client, id string) error {
 	_, err := client.PscaleOpenAPIClient.SyncApi.DeleteSyncv14SyncPolicy(ctx, id).Execute()
 	return err
+}
+
+// syncIQPolicyDeleteWait bounds the wait for OneFS to really remove a deleted policy.
+var syncIQPolicyDeleteWait = 5 * time.Minute
+
+// WaitSyncIQPolicyDeleted waits until a deleted policy is gone. OneFS accepts the delete at once, then the SyncIQ
+// service removes the policy in the background, once it has dropped the policy's association on the target cluster:
+// with the service off, or the target out of reach, the policy stays.
+func WaitSyncIQPolicyDeleted(ctx context.Context, client *client.Client, id string) error {
+	deadline := time.Now().Add(syncIQPolicyDeleteWait)
+	for {
+		_, err := GetSyncIQPolicyByID(ctx, client, id)
+		if IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return errors.New(GetErrorString(err, "Could not check the deletion of the SyncIQ policy: "))
+		}
+		settings, err := GetSyncIQGlobalSettings(ctx, client)
+		if err == nil && settings.Settings != nil && settings.Settings.Service != nil && *settings.Settings.Service == "off" {
+			return errors.New("the SyncIQ service is off: OneFS only deletes a policy while the service runs. " +
+				"Turn it on (service in powerscale_synciq_global_settings) and apply again")
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("OneFS accepted the deletion but the policy is still there after %s: it removes the policy "+
+				"once it has dropped its association on the target cluster, check that the target is reachable",
+				syncIQPolicyDeleteWait)
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(3 * time.Second):
+		}
+	}
 }
 
 // UpdateSyncIQPolicy updates the sync iq policy.

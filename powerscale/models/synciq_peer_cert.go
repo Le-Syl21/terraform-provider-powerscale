@@ -21,7 +21,7 @@ import "github.com/hashicorp/terraform-plugin-framework/types"
 // SyncIQPeerCertificateResource struct for SyncIQ certificate resource.
 type SyncIQPeerCertificateResource struct {
 	ID          types.String `tfsdk:"id"`
-	Path        string       `tfsdk:"path"`
+	Path        types.String `tfsdk:"path"`
 	Name        types.String `tfsdk:"name"`
 	Description types.String `tfsdk:"description"`
 }

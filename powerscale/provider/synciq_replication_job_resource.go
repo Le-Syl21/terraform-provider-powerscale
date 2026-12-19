@@ -217,7 +217,7 @@ func (r *SyncIQReplicationJobResource) Read(ctx context.Context, req resource.Re
 	}
 	if len(readState.Jobs) > 0 {
 		job := readState.Jobs[0]
-		state.Id = types.StringValue(job.PolicyName)
+		// id stays as configured: a policy id or a policy name (OneFS answers with the name)
 		if job.State == "running" {
 			state.IsPaused = types.BoolValue(false)
 		} else if job.State == "paused" {
@@ -251,10 +251,7 @@ func (r *SyncIQReplicationJobResource) Update(ctx context.Context, req resource.
 		if plan.IsPaused.ValueBool() {
 			isPause = paused
 		}
-		updateJob := powerscale.V1SyncJobExtendedExtended{
-			State: isPause,
-		}
-		_, err := helper.UpdateSyncIQReplicationJob(ctx, r.client, state.Id.ValueString(), updateJob)
+		err := helper.SetSyncIQReplicationJobState(ctx, r.client, state.Id.ValueString(), isPause)
 		if err != nil {
 			errStr := "Could not update syncIQ Replication Job with error: "
 			message := helper.GetErrorString(err, errStr)

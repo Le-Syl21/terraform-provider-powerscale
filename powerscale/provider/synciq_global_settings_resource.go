@@ -24,7 +24,6 @@ import (
 	"terraform-provider-powerscale/powerscale/models"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
-	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/resourcevalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -114,18 +113,18 @@ func (r *SyncIQGlobalSettingsResource) Schema(ctx context.Context, req resource.
 				ElementType:         types.StringType,
 				Optional:            true,
 				Computed:            true,
-				Validators: []validator.Set{setvalidator.SizeAtLeast(1),
-					setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))},
+				// an empty set stops the report emails (factory value)
+				Validators: []validator.Set{setvalidator.ValueStringsAre(stringvalidator.LengthAtLeast(1))},
 			},
 			"report_max_age": schema.Int64Attribute{
-				Description:         "ID of the Cluster Email Settings.",
-				MarkdownDescription: "ID of the Cluster Email Settings.",
+				Description:         "The default length of time (in seconds) a policy report will be stored.",
+				MarkdownDescription: "The default length of time (in seconds) a policy report will be stored.",
 				Optional:            true,
 				Computed:            true,
 			},
 			"report_max_count": schema.Int64Attribute{
-				Description:         "The default length of time (in seconds) a policy report will be stored.",
-				MarkdownDescription: "The default length of time (in seconds) a policy report will be stored.",
+				Description:         "The default maximum number of reports to retain for a policy.",
+				MarkdownDescription: "The default maximum number of reports to retain for a policy.",
 				Optional:            true,
 				Computed:            true,
 			},
@@ -238,10 +237,12 @@ func (r *SyncIQGlobalSettingsResource) Schema(ctx context.Context, req resource.
 			"source_network": schema.SingleNestedAttribute{
 				Optional: true,
 				Computed: true,
-				Validators: []validator.Object{objectvalidator.AlsoRequires(path.MatchRelative().AtName("subnet"),
-					path.MatchRelative().AtName("pool"))},
-				Description:         "Restricts replication policies on the local cluster to running on the specified subnet and pool.",
-				MarkdownDescription: "Restricts replication policies on the local cluster to running on the specified subnet and pool.",
+				// subnet and pool go together, but both empty (or an empty block, which is what Terraform generates
+				// for the factory value) removes the restriction: the pair is checked when the settings are sent.
+				Description: "Restricts replication policies on the local cluster to running on the specified subnet and pool." +
+					" Give both, or neither to remove the restriction.",
+				MarkdownDescription: "Restricts replication policies on the local cluster to running on the specified subnet and pool." +
+					" Give both, or neither to remove the restriction.",
 				Attributes: map[string]schema.Attribute{
 					"subnet": schema.StringAttribute{
 						Optional:            true,

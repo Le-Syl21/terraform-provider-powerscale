@@ -232,7 +232,8 @@ func TestAccSyncIQPeerCertificateResourceMinimal(t *testing.T) {
 			},
 			// check that changing the path creates a recreate plan
 			{
-				Config: ProviderConfig + `
+				// the provisioner stays in the configuration: its destroy removes the certificate files
+				Config: ProviderConfig + getPeerCertProvisionerConfig() + `
 				resource "powerscale_synciq_peer_certificate" "test" {
 					path = "/ifs/invalid.pem"
 				}
