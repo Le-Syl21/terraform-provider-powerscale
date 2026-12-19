@@ -258,3 +258,68 @@ data "powerscale_synciq_target_policy" "none" {
 		},
 	})
 }
+
+// TestAccSyncIQGlobalSettingsTargetPassword sets, keeps, then removes the password the cluster
+// requires as a SyncIQ target.
+func TestAccSyncIQGlobalSettingsTargetPassword(t *testing.T) {
+	const name = "powerscale_synciq_global_settings.test"
+	cfg := func(body string) string {
+		return ProviderConfig + `
+resource "powerscale_synciq_global_settings" "test" {
+` + body + `
+}
+`
+	}
+	passwordSet := func(want bool) resource.TestCheckFunc {
+		return func(*terraform.State) error {
+			s, err := helper.GetSyncIQGlobalSettings(context.Background(), testAccSessionClient(t))
+			if err != nil {
+				return err
+			}
+			if got := s.Settings.PasswordSet != nil && *s.Settings.PasswordSet; got != want {
+				return fmt.Errorf("OneFS password_set = %v, want %v", got, want)
+			}
+			return nil
+		}
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: cfg(`password_wo = "tfacc-target-secret"
+	password_wo_version = 1`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckNoResourceAttr(name, "password_wo"),
+					resource.TestCheckResourceAttr(name, "password_wo_version", "1"),
+					resource.TestCheckResourceAttr(name, "password_set", "true"),
+					passwordSet(true),
+				),
+			},
+			{
+				// Unchanged version: nothing to send, nothing planned.
+				Config: cfg(`password_wo = "another-secret"
+	password_wo_version = 1`),
+				PlanOnly: true,
+			},
+			{
+				// New version without password_wo: the password is removed.
+				Config: cfg(`password_wo_version = 2`),
+				Check: resource.ComposeTestCheckFunc(
+					resource.TestCheckResourceAttr(name, "password_set", "false"),
+					passwordSet(false),
+				),
+			},
+			{
+				Config: cfg(`password_wo = "<null>"
+	password_wo_version = 3`),
+				ExpectError: regexp.MustCompile(`(?s)password_wo.*<null>`),
+			},
+			{
+				// Neither attribute: the password is left as it is.
+				Config: cfg(`rpo_alerts = true`),
+				Check:  passwordSet(false),
+			},
+		},
+	})
+}

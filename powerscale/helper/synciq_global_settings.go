@@ -23,6 +23,8 @@ import (
 	"fmt"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
+	"github.com/hashicorp/terraform-plugin-framework/path"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 	"terraform-provider-powerscale/client"
@@ -42,8 +44,28 @@ func GetSyncIQGlobalSettings(ctx context.Context, client *client.Client) (*power
 	return resp, err
 }
 
-// ManageSyncIQGlobalSettings does all the update functionality for SyncIQ Global settings.
-func ManageSyncIQGlobalSettings(ctx context.Context, plan models.SyncIQGlobalSettingsModel, state *models.SyncIQGlobalSettingsModel, client *client.Client) diag.Diagnostics {
+// SyncIQNoPassword is the value OneFS reads as "no target password": the API refuses an empty string
+// and null for this field.
+const SyncIQNoPassword = "<null>"
+
+// SyncIQTargetPassword returns the target password to send with the SyncIQ settings: nil when send
+// is false (password_wo_version unchanged), the configured password_wo otherwise, or SyncIQNoPassword
+// when password_wo is not configured, which removes the password from the cluster.
+func SyncIQTargetPassword(ctx context.Context, config tfsdk.Config, send bool) (*string, diag.Diagnostics) {
+	if !send {
+		return nil, nil
+	}
+	password, diags := WriteOnlyString(ctx, config, path.Root("password_wo"), true)
+	if password == nil && !diags.HasError() {
+		none := SyncIQNoPassword
+		password = &none
+	}
+	return password, diags
+}
+
+// ManageSyncIQGlobalSettings does all the update functionality for SyncIQ Global settings. password,
+// when not nil, is sent as the password this cluster requires as a SyncIQ target.
+func ManageSyncIQGlobalSettings(ctx context.Context, plan models.SyncIQGlobalSettingsModel, state *models.SyncIQGlobalSettingsModel, client *client.Client, password *string) diag.Diagnostics {
 	var diags diag.Diagnostics
 	var toUpdate powerscale.V16SyncSettingsExtended
 
@@ -57,6 +79,8 @@ func ManageSyncIQGlobalSettings(ctx context.Context, plan models.SyncIQGlobalSet
 		)
 		return diags
 	}
+
+	toUpdate.Password = password
 
 	if !plan.ReportEmail.IsUnknown() {
 		diags.Append(plan.ReportEmail.ElementsAs(ctx, &toUpdate.ReportEmail, true)...)
