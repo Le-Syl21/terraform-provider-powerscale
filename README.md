@@ -21,7 +21,7 @@ limitations under the License.
 
 The Terraform Provider for Dell Technologies (Dell) PowerScale allows Data Center and IT administrators to use Hashicorp Terraform to automate and orchestrate the provisioning and management of Dell PowerScale storage systems.
 
-The Terraform Provider can be used to manage access zone, active directory, cluster, user, user group, file system, smb share, nfs export, snapshot, snapshot schedule, quota, groupnet, subnet, network pool, network settings, smart pool settings, ldap providers, network rule, file pool policy, ntp server, ntp settings, cluster email settings, acl settings, nfs export settings, role, user mapping rules, role privilege, s3 bucket, nfs global settings, nfs zone settings, smb share settings, smb server settings, namespace acl, cluster identity, cluster snmp, cluster owner, cluster time, support assist, s3 keys, s3 zone settings, s3 global settings, synciq policies, synciq rules, synciq global settings, synciq peer certificates, writeable snapshots, snapshot restore, nfs alias, synciq replication job, synciq rules and storage pool tiers.
+The Terraform Provider can be used to manage access zone, active directory, cluster, user, user group, file system, smb share, nfs export, snapshot, snapshot schedule, quota, groupnet, subnet, network pool, network settings, smart pool settings, ldap providers, network rule, file pool policy, ntp server, ntp settings, cluster email settings, acl settings, nfs export settings, role, user mapping rules, role privilege, s3 bucket, nfs global settings, nfs zone settings, smb share settings, smb server settings, namespace acl, cluster identity, cluster snmp, cluster owner, cluster time, support assist, s3 keys, s3 zone settings, s3 global settings, synciq policies, synciq rules, synciq global settings, synciq peer certificates, synciq server certificates, certificate authorities, synciq target policies, writeable snapshots, snapshot restore, nfs alias, synciq replication job, synciq rules, storage pool tiers, cloud accounts, cloud pools and cloud settings. It also provides actions to break a SyncIQ target association and to reset a SyncIQ policy.
 
 The logged-in user configured in the Terraform provider must possess adequate permissions against the target Dell PowerScale System.
 
@@ -38,6 +38,8 @@ The logged-in user configured in the Terraform provider must possess adequate pe
 * [Prerequisites](#prerequisites)
 * [List of DataSources in Terraform Provider for Dell PowerScale](#list-of-datasources-in-terraform-provider-for-dell-powerscale)
 * [List of Resources in Terraform Provider for Dell PowerScale](#list-of-resources-in-terraform-provider-for-dell-powerscale)
+* [List of Actions in Terraform Provider for Dell PowerScale](#list-of-actions-in-terraform-provider-for-dell-powerscale)
+* [Guides](#guides)
 * [Releasing, Maintenance and Deprecation](#releasing-maintenance-and-deprecation)
 * [Documentation](#documentation)
 * [New to Terraform?](#new-to-terraform)
@@ -53,6 +55,8 @@ The Terraform Provider for Dell PowerScale is released and licensed under the MP
 | **Terraform Provider** | **PowerScale Version** | **OS**                    | **Terraform**               | **Golang** |
 |------------------------|:-----------------------|:--------------------------|-----------------------------|------------|
 | v1.8.4                 |  9.16 <br> 9.15 <br> 9.14 | ubuntu22.04 <br>  rhel9.x |    1.13.x <br> 1.14.x <br> 1.15.x | 1.26       |
+
+Write-only arguments, such as `password_wo`, require Terraform 1.11 or later. Actions require Terraform 1.14 or later.
 
 ## List of DataSources in Terraform Provider for Dell PowerScale
 
@@ -100,6 +104,9 @@ The Terraform Provider for Dell PowerScale is released and licensed under the MP
 * [SyncIQ Peer Certificate](docs/data-sources/synciq_peer_certificate.md)
 * [SyncIQ Replication Report](docs/data-sources/synciq_replication_report.md)
 * [SyncIQ Replication Job](docs/data-sources/synciq_replication_job.md)
+* [SyncIQ Server Certificate](docs/data-sources/synciq_server_certificate.md)
+* [SyncIQ Target Policy](docs/data-sources/synciq_target_policy.md)
+* [Certificate Authority](docs/data-sources/certificate_authority.md)
 
 ### User and Role Management
 
@@ -119,6 +126,9 @@ The Terraform Provider for Dell PowerScale is released and licensed under the MP
 * [File Pool Policy](docs/data-sources/filepool_policy.md)
 * [Smart Pool Settings](docs/data-sources/smartpool_settings.md)
 * [Storage Pool Tier](docs/data-sources/storagepool_tier.md)
+* [Cloud Account](docs/data-sources/cloud_account.md)
+* [Cloud Pool](docs/data-sources/cloud_pool.md)
+* [Cloud Settings](docs/data-sources/cloud_settings.md)
 
 ### Namespace and ACL Management
 
@@ -178,6 +188,8 @@ The Terraform Provider for Dell PowerScale is released and licensed under the MP
 * [SyncIQ Policy](docs/resources/synciq_policy.md)
 * [SyncIQ Replication Job](docs/resources/synciq_replication_job.md)
 * [SyncIQ Rules](docs/resources/synciq_rules.md)
+* [SyncIQ Server Certificate](docs/resources/synciq_server_certificate.md)
+* [Certificate Authority](docs/resources/certificate_authority.md)
 
 ### User and Role Management
 
@@ -196,12 +208,28 @@ The Terraform Provider for Dell PowerScale is released and licensed under the MP
 * [File Pool Policy](docs/resources/filepool_policy.md)
 * [Smart Pool Settings](docs/resources/smartpool_settings.md)
 * [Storage Pool Tier](docs/resources/storagepool_tier.md)
+* [Cloud Account](docs/resources/cloud_account.md)
+* [Cloud Pool](docs/resources/cloud_pool.md)
+* [Cloud Settings](docs/resources/cloud_settings.md)
 
 ### Namespace and ACL Management
 
 * [Namespace ACL](docs/resources/namespace_acl.md)
 * [ACL Settings](docs/resources/aclsettings.md)
 
+## List of Actions in Terraform Provider for Dell PowerScale
+
+Actions run one-off operations on demand, for example with `terraform apply -invoke=action.<type>.<name>`.
+
+### Data Protection and Replication
+
+* [SyncIQ Target Break](docs/actions/synciq_target_break.md)
+* [SyncIQ Policy Reset](docs/actions/synciq_policy_reset.md)
+
+## Guides
+
+* [SyncIQ Workflow](docs/guides/syncIQ_workflow.md)
+* [Adding Asynchronous Operations](docs/guides/aync_resource_info.md)
 
 ## Installation and execution of Terraform Provider for Dell PowerScale
 
