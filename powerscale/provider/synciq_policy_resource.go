@@ -142,6 +142,11 @@ func (s *synciqPolicyResource) Read(ctx context.Context, req resource.ReadReques
 		return
 	}
 
+	if _, err := helper.GetSyncIQPolicyByID(ctx, s.client, oldState.ID.ValueString()); helper.IsNotFound(err) {
+		// deleted out of band: plan a new one
+		resp.State.RemoveResource(ctx)
+		return
+	}
 	state, dgs := s.GetStateByID(ctx, oldState.ID.ValueString())
 	state.Password = oldState.Password
 	resp.Diagnostics.Append(dgs...)
@@ -217,6 +222,12 @@ func (s *synciqPolicyResource) Delete(ctx context.Context, req resource.DeleteRe
 	}
 
 	err := helper.DeleteSyncIQPolicy(ctx, s.client, state.ID.ValueString())
+	if helper.IsNotFound(err) {
+		return
+	}
+	if err == nil {
+		err = helper.WaitSyncIQPolicyDeleted(ctx, s.client, state.ID.ValueString())
+	}
 	if err != nil {
 		errStr := "Could not delete syncIQ Policy with error: "
 		message := helper.GetErrorString(err, errStr)

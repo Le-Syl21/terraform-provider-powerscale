@@ -80,8 +80,8 @@ resource "powerscale_synciq_peer_certificate" "certificate" {
   // If the value of this resource is changed, Terraform will destroy this resource and recreate it.
   path = "/ifs/peerCert1.crt"
   // optional
-  name         = "cert1"
-  descriptuion = "cert1"
+  name        = "cert1"
+  description = "cert1"
 }
 
 # After the execution of above resource block, Sync IQ Certificate would have been cached in terraform state file, or
