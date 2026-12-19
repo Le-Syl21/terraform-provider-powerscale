@@ -156,6 +156,8 @@ type SynciqpolicyResourceModel struct {
 	OcspAddress                       types.String `tfsdk:"ocsp_address"`
 	OcspIssuerCertificateID           types.String `tfsdk:"ocsp_issuer_certificate_id"`
 	Password                          types.String `tfsdk:"password"`
+	PasswordWO                        types.String `tfsdk:"password_wo"`
+	PasswordWOVersion                 types.Int64  `tfsdk:"password_wo_version"`
 	Priority                          types.Int64  `tfsdk:"priority"`
 	ReportMaxAge                      types.Int64  `tfsdk:"report_max_age"`
 	ReportMaxCount                    types.Int64  `tfsdk:"report_max_count"`
