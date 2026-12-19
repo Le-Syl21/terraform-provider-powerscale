@@ -84,7 +84,7 @@ resource "powerscale_user_group" "testUserGroup" {
 
 ### Required
 
-- `name` (String) Specifies a user group name. Cannot be updated.
+- `name` (String) Specifies a user group name. OneFS cannot rename a group: changing it replaces the group.
 
 ### Optional
 
@@ -94,8 +94,8 @@ resource "powerscale_user_group" "testUserGroup" {
 - `query_force` (Boolean) If true, skip validation checks when creating user group. Need to be true, when changing group GID.
 - `query_provider` (String) Specifies the provider type. Cannot be updated.
 - `query_zone` (String) Specifies the zone that the object belongs to. Cannot be updated.
-- `roles` (List of String) List of roles, the user is assigned.
-- `sid` (String) Specifies a security identifier. Cannot be updated.
+- `roles` (List of String) List of roles the group is assigned. Leave unset to leave the group's roles to powerscale_role (or to anything else): Terraform then keeps whatever OneFS reports. Set it (an empty list removes every role) to manage them here; do not manage the same membership both here and in powerscale_role.
+- `sid` (String) Specifies a security identifier. OneFS cannot change it: setting a different one replaces the object.
 - `users` (List of String) Specifies list members of user within the group.
 - `well_knowns` (List of String) Specifies list members of well_known within the group.
 

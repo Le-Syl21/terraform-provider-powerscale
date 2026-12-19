@@ -19,12 +19,12 @@ linkTitle: "powerscale_synciq_global_settings"
 page_title: "powerscale_synciq_global_settings Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the SyncIQ Global Settings entity of PowerScale Array. We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array.
+  This resource is used to manage the SyncIQ Global Settings entity of PowerScale Array. We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array.  Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 ---
 
 # powerscale_synciq_global_settings (Resource)
 
-This resource is used to manage the SyncIQ Global Settings entity of PowerScale Array. We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array.
+This resource is used to manage the SyncIQ Global Settings entity of PowerScale Array. We can Update the SyncIQ Global Settings using this resource. We can also import existing SyncIQ Global Settings from PowerScale array.  Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 
 
 ## Example Usage
@@ -65,6 +65,22 @@ resource "powerscale_synciq_global_settings" "example" {
   report_max_count        = 2000
 }
 
+# On a target cluster: require a password (pre-shared key) from the source policies replicating to it.
+# Each source policy then sends the same value with its own password_wo. Encryption is the preferred
+# protection; use the password only where SyncIQ encryption cannot be set up.
+variable "synciq_target_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+resource "powerscale_synciq_global_settings" "target" {
+  # Write-only (Terraform 1.11 or later): sent whenever password_wo_version changes, never stored in
+  # the plan or state. A new password_wo_version without password_wo removes the password.
+  password_wo         = var.synciq_target_password
+  password_wo_version = 1
+}
+
 # There are other attributes as well. Please refer the documentation.
 # After the execution of above resource block, settings would have been updated on the PowerScale array. For more information, Please check the terraform state file.
 ```
@@ -74,6 +90,8 @@ resource "powerscale_synciq_global_settings" "example" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `bandwidth_reservation_reserve_absolute` (Number) The amount of SyncIQ bandwidth to reserve in kb/s for policies that did not specify a bandwidth reservation. This field takes precedence over bandwidth_reservation_reserve_percentage.
 - `bandwidth_reservation_reserve_percentage` (Number) The percentage of SyncIQ bandwidth to reserve for policies that did not specify a bandwidth reservation.
 - `cluster_certificate_id` (String) The ID of this cluster's certificate being used for encryption.
@@ -82,18 +100,24 @@ resource "powerscale_synciq_global_settings" "example" {
 - `force_interface` (Boolean) NOTE: This field should not be changed without the help of PowerScale support.  Default for the "force_interface" property that will be applied to each new sync policy unless otherwise specified at the time of policy creation.  Determines whether data is sent only through the subnet and pool specified in the "source_network" field. This option can be useful if there are multiple interfaces for the given source subnet.
 - `ocsp_address` (String) The address of the OCSP responder to which to connect.
 - `ocsp_issuer_certificate_id` (String) The ID of the certificate authority that issued the certificate whose revocation status is being checked.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only password (pre-shared key) that this cluster, as a SyncIQ target, requires from source policies: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent when `password_wo_version` changes. Once set, every policy replicating to this cluster must send the same password, other jobs fail. Encryption is the preferred protection; the password is meant for clusters that cannot use it.
+- `password_wo_version` (Number) Version of `password_wo`. Whenever it changes, `password_wo` is sent to the cluster; without `password_wo`, the target password is removed. Leave both unset to leave the password as it is.
 - `preferred_rpo_alert` (Number) If specified, display as default RPO Alert value for new policy creation via WebUI.
 - `renegotiation_period` (Number) If specified, the duration to persist encrypted connection before forcing a renegotiation.
 - `report_email` (Set of String) Email sync reports to these addresses.
-- `report_max_age` (Number) ID of the Cluster Email Settings.
-- `report_max_count` (Number) The default length of time (in seconds) a policy report will be stored.
+- `report_max_age` (Number) The default length of time (in seconds) a policy report will be stored.
+- `report_max_count` (Number) The default maximum number of reports to retain for a policy.
 - `restrict_target_network` (Boolean) Default for the "restrict_target_network" property that will be applied to each new sync policy unless otherwise specified at the time of policy creation.  If you specify true, and you specify a SmartConnect zone in the "target_host" field, replication policies will connect only to nodes in the specified SmartConnect zone.  If you specify false, replication policies are not restricted to specific nodes on the target cluster.
 - `rpo_alerts` (Boolean) If disabled, no RPO alerts will be generated.
 - `service` (String) Specifies if the SyncIQ service currently on, paused, or off.  If paused, all sync jobs will be paused.  If turned off, all jobs will be canceled.
 - `service_history_max_age` (Number) Maximum age of service information to maintain, in seconds.
 - `service_history_max_count` (Number) Maximum number of historical service information records to maintain.
-- `source_network` (Attributes) Restricts replication policies on the local cluster to running on the specified subnet and pool. (see [below for nested schema](#nestedatt--source_network))
+- `source_network` (Attributes) Restricts replication policies on the local cluster to running on the specified subnet and pool. Give both, or neither to remove the restriction. (see [below for nested schema](#nestedatt--source_network))
 - `use_workers_per_node` (Boolean) If enabled, SyncIQ will use the deprecated workers_per_node field with worker pools functionality and limit workers accordingly.
+
+### Read-Only
+
+- `password_set` (Boolean) Whether this cluster requires a password from the source policies replicating to it.
 
 <a id="nestedatt--source_network"></a>
 ### Nested Schema for `source_network`

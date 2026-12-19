@@ -19,12 +19,12 @@ linkTitle: "powerscale_writable_snapshot"
 page_title: "powerscale_writable_snapshot Data Source - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  
+  This datasource is used to query the existing Writable Snapshots from PowerScale array. The information fetched from this datasource can be used for getting the details or for further processing in resource block. A writable snapshot is a writable copy of a snapshot, presented at the destination path.
 ---
 
 # powerscale_writable_snapshot (Data Source)
 
-
+This datasource is used to query the existing Writable Snapshots from PowerScale array. The information fetched from this datasource can be used for getting the details or for further processing in resource block. A writable snapshot is a writable copy of a snapshot, presented at the destination path.
 
 ## Example Usage
 

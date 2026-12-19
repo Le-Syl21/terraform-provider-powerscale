@@ -19,12 +19,12 @@ linkTitle: "powerscale_namespace_acl"
 page_title: "powerscale_namespace_acl Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the Namespace ACL on PowerScale Array. We can Create, Update and Delete the Namespace ACL using this resource. We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state.
+  This resource is used to manage the Namespace ACL on PowerScale Array. We can Create, Update and Delete the Namespace ACL using this resource. We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 ---
 
 # powerscale_namespace_acl (Resource)
 
-This resource is used to manage the Namespace ACL on PowerScale Array. We can Create, Update and Delete the Namespace ACL using this resource. We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state.
+This resource is used to manage the Namespace ACL on PowerScale Array. We can Create, Update and Delete the Namespace ACL using this resource. We can also import the existing Namespace ACL from PowerScale array. Note that, when creating the resource, we actually load Namespace ACL from PowerScale to the resource state. Destroying this resource only removes it from the Terraform state: what it manages stays on the cluster unchanged, as OneFS cannot delete it. To return to the factory values, set them explicitly and apply before destroying.
 
 
 ## Example Usage
@@ -122,11 +122,11 @@ resource "powerscale_namespace_acl" "example_namespace_acl" {
 
 ### Required
 
-- `namespace` (String) Indicate the namespace to set/get acl.
+- `namespace` (String) Indicate the namespace to set/get acl. Pointing the resource at another directory replaces it: the ACL is set on the new directory, the old one keeps its ACL.
 
 ### Optional
 
-- `acl_custom` (Attributes List) Customer's raw configuration of the JSON array of access rights. (see [below for nested schema](#nestedatt--acl_custom))
+- `acl_custom` (Attributes List) Customer's raw configuration of the JSON array of access rights. At least one entry: an empty ACL would leave nobody with access, and going back to plain mode bits is not possible through the API while the cluster ACL policy merges chmod into the ACL (the OneFS default). Entries changed outside Terraform are detected and restored. (see [below for nested schema](#nestedatt--acl_custom))
 - `group` (Attributes) Provides the JSON object for the group persona of the owner. (see [below for nested schema](#nestedatt--group))
 - `nsaccess` (Boolean) Indicates that the operation is on the access point instead of the store path.
 - `owner` (Attributes) Provides the JSON object for the group persona of the owner. (see [below for nested schema](#nestedatt--owner))

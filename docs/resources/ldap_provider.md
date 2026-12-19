@@ -239,11 +239,15 @@ resource "powerscale_ldap_provider" "example_ldap_provider" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `alternate_security_identities_attribute` (String) Specifies the attribute name used when searching for alternate security identities.
 - `authentication` (Boolean) If true, enables authentication and identity management through the authentication provider.
 - `balance_servers` (Boolean) If true, connects the provider to a random server.
 - `bind_dn` (String) Specifies the distinguished name for binding to the LDAP server.
 - `bind_mechanism` (String) Specifies which bind mechanism to use when connecting to an LDAP server. The only supported option is the 'simple' value.
+- `bind_password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of `bind_dn`. Write-only: never stored in the plan or the state; sent on create, and on update when `bind_password_wo_version` changes. OneFS never returns it, so drift is not detected.
+- `bind_password_wo_version` (Number) Change this number to send `bind_password_wo` again (for example after rotating the password).
 - `bind_timeout` (Number) Specifies the timeout in seconds when binding to an LDAP server.
 - `certificate_authority_file` (String) Specifies the path to the root certificates file.
 - `check_online_interval` (Number) Specifies the time in seconds between provider online checks.
@@ -300,8 +304,6 @@ resource "powerscale_ldap_provider" "example_ldap_provider" {
 - `shadow_warning_attribute` (String) Sets the attribute name that indicates the number of days before the password expires to warn the user.
 - `shell_attribute` (String) Specifies the LDAP Shell attribute.
 - `ssh_public_key_attribute` (String) Sets the attribute name that indicates the SSH Public Key for the user.
-- `status` (String) Specifies the status of the provider.
-- `system` (Boolean) If true, indicates that this provider instance was created by OneFS and cannot be removed.
 - `tls_protocol_min` (String) Specifies the minimum TLS protocol version.
 - `tls_revocation_check_level` (String) This setting controls the behavior of the certificate revocation checking algorithm when the LDAP provider is presented with a digital certificate by an LDAP server. Acceptable values: "none", "allowNoData", "allowNoSrc", "strict". Only available for PowerScale 9.5 and above.
 - `uid_attribute` (String) Specifies the LDAP UID Number attribute.
@@ -318,6 +320,8 @@ resource "powerscale_ldap_provider" "example_ldap_provider" {
 ### Read-Only
 
 - `id` (String) Specifies the ID of the LDAP provider.
+- `status` (String) Specifies the status of the provider.
+- `system` (Boolean) If true, indicates that this provider instance was created by OneFS and cannot be removed.
 - `zone_name` (String) Specifies the name of the access zone in which this provider was created.
 
 Unless specified otherwise, all fields of this resource can be updated.

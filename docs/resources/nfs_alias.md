@@ -71,7 +71,7 @@ resource "powerscale_nfs_alias" "example" {
 
 ### Optional
 
-- `zone` (String) Specifies the zone in which the alias is valid.
+- `zone` (String) Specifies the zone in which the alias is valid. Changing it replaces the alias.
 
 ### Read-Only
 

@@ -19,12 +19,12 @@ linkTitle: "powerscale_accesszone"
 page_title: "powerscale_accesszone Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone.
+  This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone. Destroying a zone leaves its base directory and the home directories OneFS created for its local users: OneFS never deletes data. OneFS refuses to move the base path while the local provider home directory template (/ifs/<zone>/home/%U by default) points under the old one.
 ---
 
 # powerscale_accesszone (Resource)
 
-This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone.
+This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone. Destroying a zone leaves its base directory and the home directories OneFS created for its local users: OneFS never deletes data. OneFS refuses to move the base path while the local provider home directory template (`/ifs/<zone>/home/%U` by default) points under the old one.
 
 
 ## Example Usage
@@ -57,11 +57,17 @@ resource "powerscale_accesszone" "zone" {
   name = "testAccessZoneSample"
 
   # Required Groupnet identifier to be assoicated with this access zone
-  # Note can not be changed after the access zone is created
+  # Note OneFS cannot move a zone to another groupnet: changing it replaces the zone
   groupnet = "groupnet0"
 
   # Required Specifies the access zone base directory path
-  path = "/ifs"
+  path = "/ifs/testAccessZoneSample"
+
+  # Optional: create the base directory if it does not exist (default false, as in OneFS)
+  create_path = true
+
+  # Optional: accept a base path that overlaps another zone (default false: OneFS refuses it)
+  # force_overlap = true
 
   # Optional pecifies the list of authentication providers available on this access zone
   # A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'.
@@ -73,6 +79,15 @@ resource "powerscale_accesszone" "zone" {
     "lsa-activedirectory-provider:adsProviderName",
     "lsa-ldap-provider:testProvider",
   ]
+
+  # Optional zone settings: left out, they keep the values on the cluster
+  # home_directory_umask        = 63 # decimal value of the octal mask 077
+  # skeleton_directory          = "/usr/share/skel"
+  # cache_entry_expiry          = 14400
+  # negative_cache_entry_expiry = 60
+  # map_untrusted               = ""
+  # netbios_name                = ""
+  # ifs_restricted              = [{ id = "UID:0" }]
 }
 
 # After the execution of above resource block, accesszone would have been created on the PowerScale array. For more information, Please check the terraform state file.
@@ -83,27 +98,30 @@ resource "powerscale_accesszone" "zone" {
 
 ### Required
 
-- `groupnet` (String) Groupnet identifier. Cannot be updated.
+- `groupnet` (String) Groupnet identifier. OneFS cannot move a zone to another groupnet: changing it replaces the zone.
 - `name` (String) Specifies the access zone name.
 - `path` (String) Specifies the access zone base directory path.
 
 ### Optional
 
-- `custom_auth_providers` (List of String) An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'.
+- `cache_entry_expiry` (Number) Specifies amount of time in seconds to cache a user/group. Leave unset to keep the value on the cluster.
+- `create_path` (Boolean) Create the base directory (`path`) when it does not exist. Defaults to `false`, as in OneFS: the directory must then exist. Sent with a path change too; not read back from OneFS.
+- `custom_auth_providers` (List of String) An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'. OneFS creates the zone's own local provider (`lsa-local-provider:<zone name>`) with the zone and adds it after the listed ones; list it to choose its position.
+- `force_overlap` (Boolean) Accept a base path that overlaps the base path of another zone. Defaults to `false`: OneFS then refuses an overlapping path. Sent with a create or a path change; not read back from OneFS.
+- `home_directory_umask` (Number) Specifies the permissions removed from automatically created user home directories (umask), as the decimal value of the octal mask: 63 is 077, 18 is 022. OneFS accepts 0 to 511 (777). Leave unset to keep the value on the cluster.
+- `ifs_restricted` (Attributes List) Specifies a list of users and groups that have read and write access to /ifs. Give each one by `id` (for example `UID:0`), or by `name` and `type`, resolved in this zone; OneFS fills in the rest. An empty list removes every entry. Leave unset to keep the value on the cluster. (see [below for nested schema](#nestedatt--ifs_restricted))
+- `map_untrusted` (String) Maps untrusted domains to this NetBIOS domain during authentication; "" for none. Leave unset to keep the value on the cluster.
+- `negative_cache_entry_expiry` (Number) Specifies number of seconds the negative cache entry is valid. Leave unset to keep the value on the cluster.
+- `netbios_name` (String) Specifies the NetBIOS name; "" for none. Leave unset to keep the value on the cluster.
+- `quota_zone_aware` (Boolean) Zone administrators manage the quotas within the zone, and the quotas of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (`isi cluster config modify --zone-aware-default`), `false` out of the box.
+- `skeleton_directory` (String) Specifies the skeleton directory that is used for user home directories. Leave unset to keep the value on the cluster.
+- `snapshot_zone_aware` (Boolean) Zone administrators manage the snapshots within the zone, and the snapshots of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (`isi cluster config modify --zone-aware-default`), `false` out of the box.
 
 ### Read-Only
 
 - `alternate_system_provider` (String) Specifies an alternate system provider.
 - `auth_providers` (List of String) Specifies the list of authentication providers available on this access zone.
-- `cache_entry_expiry` (Number) Specifies amount of time in seconds to cache a user/group.
-- `create_path` (Boolean) Determines if a path is created when a path does not exist.
-- `home_directory_umask` (Number) Specifies the permissions set on automatically created user home directories.
 - `id` (String) Specifies the system-assigned ID for the access zone. This value is returned when an access zone is created through the POST method
-- `ifs_restricted` (Attributes List) Specifies a list of users and groups that have read and write access to /ifs. (see [below for nested schema](#nestedatt--ifs_restricted))
-- `map_untrusted` (String) Maps untrusted domains to this NetBIOS domain during authentication.
-- `negative_cache_entry_expiry` (Number) Specifies number of seconds the negative cache entry is valid.
-- `netbios_name` (String) Specifies the NetBIOS name.
-- `skeleton_directory` (String) Specifies the skeleton directory that is used for user home directories.
 - `system` (Boolean) True if the access zone is built-in.
 - `system_provider` (String) Specifies the system provider for the access zone.
 - `user_mapping_rules` (List of String) Specifies the current ID mapping rules.
@@ -112,7 +130,7 @@ resource "powerscale_accesszone" "zone" {
 <a id="nestedatt--ifs_restricted"></a>
 ### Nested Schema for `ifs_restricted`
 
-Read-Only:
+Optional:
 
 - `id` (String) Specifies the serialized form of a persona, which can be 'UID:0', 'USER:name', 'GID:0', 'GROUP:wheel', or 'SID:S-1-1'.
 - `name` (String) Specifies the persona name, which must be combined with a type.

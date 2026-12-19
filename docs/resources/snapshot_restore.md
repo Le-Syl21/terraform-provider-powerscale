@@ -47,15 +47,18 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-# Restore snapshot using snaprevert job. SnapRevert domain will be deleted once `terraform destroy` is executed.
+# Restore snapshot using snaprevert job. The revert needs a SnapRevert domain on the snapshot path: the resource
+# creates it when missing (the SyncIQ service must be on), and terraform destroy removes only a domain it created.
+# Before reverting, OneFS takes a snapshot of the current data, <snapshot name>.pre_revert.<epoch>, the way back if
+# the revert was a mistake: Terraform never deletes it. Left alone it never expires; pre_revert_expires gives it a
+# retention instead. Its name is in pre_revert_snapshot.
 resource "powerscale_snapshot_restore" "test" {
   snaprevert_params = {
-    allow_dup   = true
-    snapshot_id = "snapshot_id"
+    allow_dup          = true
+    snapshot_id        = "snapshot_id"
+    pre_revert_expires = "1 Month" # Options: Never, 1 Day, 1 Week, 1 Month; changing it does not revert again
   }
 }
-
-# terraform destroy will delete the snaprevert domain if restore is done using snapshot revert.
 
 # Restore snapshot using copy operation
 resource "powerscale_snapshot_restore" "test" {
@@ -71,8 +74,8 @@ resource "powerscale_snapshot_restore" "test" {
 # Restore snapshot using clone operation
 resource "powerscale_snapshot_restore" "test" {
   clone_params = {
-    source      = "Path of the snapshot to copy" # e.g. /namespace/ifs/.snapshot/snapshot_name/directory/file
-    destination = "Path of the destination"      # '/' is not required at the start e.g. ifs/dest/test.txt
+    source      = "Path of the file to clone" # its live path, e.g. /namespace/ifs/directory/file: OneFS reads it from the snapshot
+    destination = "Path of the destination"   # '/' is not required at the start e.g. ifs/dest/test.txt
     snapshot_id = "Snapshot ID"
   }
 }
@@ -84,8 +87,8 @@ resource "powerscale_snapshot_restore" "test" {
 ### Optional
 
 - `clone_params` (Attributes) Specifies properties for a clone operation. (see [below for nested schema](#nestedatt--clone_params))
-- `copy_params` (Attributes) Specifies properties for a copy operation. (see [below for nested schema](#nestedatt--copy_params))
-- `snaprevert_params` (Attributes) Specifies properties for a snapshot revert job. (see [below for nested schema](#nestedatt--snaprevert_params))
+- `copy_params` (Attributes) Specifies properties for a copy operation. The copies belong to the account the provider uses (OneFS gives namespace copies to the caller, root included): the owner, group and ACL of the snapshot files are not kept. A SnapRevert restore keeps them. (see [below for nested schema](#nestedatt--copy_params))
+- `snaprevert_params` (Attributes) Specifies properties for a snapshot revert job. Before reverting, OneFS takes a snapshot of the current data, named `<snapshot name>.pre_revert.<epoch>`: it holds what the revert overwrote. It never expires unless `pre_revert_expires` is set; the provider never deletes it and destroying the restore leaves it in place. (see [below for nested schema](#nestedatt--snaprevert_params))
 
 ### Read-Only
 
@@ -98,7 +101,7 @@ Required:
 
 - `destination` (String) Destination of the snapshot, e.g. ifs/dest/test.txt .
 - `snapshot_id` (Number) Snapshot ID.
-- `source` (String) Source of the snapshot.
+- `source` (String) File to clone, as its live path, e.g. `/namespace/ifs/dir/file.txt`: OneFS reads it from the snapshot `snapshot_id`. The path inside the snapshot (`/namespace/ifs/.snapshot/<snapshot name>/dir/file.txt`) is accepted too.
 
 Optional:
 
@@ -152,10 +155,14 @@ Required:
 Optional:
 
 - `allow_dup` (Boolean) Whether or not to queue the job if one of the same type is already running or queued.
+- `pre_revert_expires` (String) How long the snapshot OneFS takes before reverting is kept, counted from the revert: `Never`, `1 Day`, `1 Week` or `1 Month`. Left out, that snapshot is not touched and never expires (OneFS default). Changing it only changes the expiry of that snapshot; the revert is not run again.
 
 Read-Only:
 
-- `job_id` (Number) Job ID.
+- `domain_created` (Boolean) Whether this resource created the SnapRevert domain. Only a domain it created is removed when the resource is destroyed; one that was already there is left in place. Null for a resource created by an earlier version of the provider: its domain is left in place too.
+- `domain_root` (String) Root of the SnapRevert domain the revert needs: the path of the snapshot. OneFS has no API to list these domains; on the cluster, `isi_classic domain list --wide` shows them (without `--wide` the paths are cut).
+- `job_id` (Number) ID of the SnapRevert job.
+- `pre_revert_snapshot` (String) Name of the snapshot OneFS took before reverting, which holds the data the revert overwrote.
 
 Unless specified otherwise, all fields of this resource can be updated.
 

@@ -19,12 +19,12 @@ linkTitle: "powerscale_filesystem"
 page_title: "powerscale_filesystem Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array.
+  This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Changing name or directory_path moves the directory in place, with its contents. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
 ---
 
 # powerscale_filesystem (Resource)
 
-This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array.
+This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Changing name or directory_path moves the directory in place, with its contents. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
 
 
 ## Example Usage
@@ -129,9 +129,9 @@ resource "powerscale_filesystem" "ifs_testdir" {
 
 ### Required
 
-- `group` (Attributes) The group of the Filesystem.(Update Supported) (see [below for nested schema](#nestedatt--group))
+- `group` (Attributes) The group of the Filesystem.(Update Supported) Only root can give a directory to another group the connected user is not a member of. (see [below for nested schema](#nestedatt--group))
 - `name` (String) FileSystem directory name
-- `owner` (Attributes) The owner of the Filesystem.(Update Supported) (see [below for nested schema](#nestedatt--owner))
+- `owner` (Attributes) The owner of the Filesystem.(Update Supported) Only root can give a directory to another owner. (see [below for nested schema](#nestedatt--owner))
 
 ### Optional
 
@@ -144,6 +144,7 @@ resource "powerscale_filesystem" "ifs_testdir" {
 - `overwrite` (Boolean) Deletes and replaces the existing user attributes and ACLs of the directory with user-specified attributes if set to true.
 - `query_zone` (String) Specifies the zone that the object belongs to. Optional and will default to the default access zone if one is not set.
 - `recursive` (Boolean) Creates intermediate folders recursively when set to true.
+- `snaprevert_domain` (Boolean) Makes the directory the root of a SnapRevert domain, which `powerscale_snapshot_restore` needs to revert a snapshot of it. OneFS recommends marking the directory while it is empty, at its creation: the DomainMark job then has nothing to walk. It needs the SyncIQ service on. Setting it to `false` removes the domain; left out, the domain is not managed. OneFS has no API to read SnapRevert domains back, so a change made outside Terraform is not detected (on the cluster, `isi_classic domain list --wide` shows them). The domain follows the directory when it moves and goes away with it.
 
 ### Read-Only
 

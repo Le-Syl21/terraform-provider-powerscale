@@ -107,6 +107,7 @@ Optional:
 - `limit` (Number) Return no more than this many results at once.
 - `names` (Set of String) Names to filter snapshot schedules.
 - `sort` (String) The field that will be used for sorting. Choices are id, name, path, pattern, schedule, duration, alias, next_run, and next_snapshot. Default is id.
+- `zone` (String) Access zone whose schedules are listed, for a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone only sees them with their zone.
 
 
 <a id="nestedatt--schedules"></a>
