@@ -349,7 +349,7 @@ resource "powerscale_filepool_policy" "example_default_policy" {
 ### Optional
 
 - `actions` (Attributes List) A list of actions to be taken for matching files. (see [below for nested schema](#nestedatt--actions))
-- `apply_order` (Number) The order in which this policy should be applied (relative to other policies).
+- `apply_order` (Number) The order in which this policy should be applied (relative to other policies). OneFS keeps the orders contiguous: order n needs policies with orders 1 to n-1. Policies created in the same apply wait up to 60 seconds for the lower orders.
 - `description` (String) A description for this File Pool Policy.
 - `file_matching_pattern` (Attributes) Specifies the file matching rules for determining which files will be managed by this policy. (see [below for nested schema](#nestedatt--file_matching_pattern))
 - `is_default_policy` (Boolean) Specifies if the policy is default policy. Default policy applies to all files not selected by higher-priority policies. Cannot be updated.
