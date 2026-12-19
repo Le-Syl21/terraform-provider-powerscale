@@ -28,6 +28,12 @@ type NfsGlobalSettingsModel struct {
 	Nfsv3RdmaEnabled types.Bool `tfsdk:"nfsv3_rdma_enabled"`
 	// True if NFSv4 is enabled.
 	Nfsv4Enabled types.Bool `tfsdk:"nfsv4_enabled"`
+	// True if NFSv4.0 is enabled.
+	Nfsv40Enabled types.Bool `tfsdk:"nfsv40_enabled"`
+	// True if NFSv4.1 is enabled.
+	Nfsv41Enabled types.Bool `tfsdk:"nfsv41_enabled"`
+	// True if NFSv4.2 is enabled.
+	Nfsv42Enabled types.Bool `tfsdk:"nfsv42_enabled"`
 	// Specifies the maximum number of threads in the nfsd thread pool.
 	RPCMaxthreads types.Int64 `tfsdk:"rpc_maxthreads"`
 	// Specifies the minimum number of threads in the nfsd thread pool.

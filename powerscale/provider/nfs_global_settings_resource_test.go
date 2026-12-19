@@ -245,3 +245,95 @@ resource "powerscale_nfs_global_settings" "test" {
 	service = true
 }
 `
+
+func TestAccNfsGlobalSettingsMinorVersions(t *testing.T) {
+	var nfsGlobalSettings = "powerscale_nfs_global_settings.test"
+	minors := func(v40, v41, v42 string) string {
+		return `
+resource "powerscale_nfs_global_settings" "test" {
+	nfsv40_enabled = ` + v40 + `
+	nfsv41_enabled = ` + v41 + `
+	nfsv42_enabled = ` + v42 + `
+}
+`
+	}
+	resource.Test(t, resource.TestCase{
+		PreCheck:                 func() { testAccPreCheck(t) },
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			// Only NFSv4.1: NFSv4 stays enabled.
+			{
+				Config: ProviderConfig + minors("false", "true", "false"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv4_enabled", "true"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv40_enabled", "false"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv41_enabled", "true"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv42_enabled", "false"),
+				),
+			},
+			// No minor version left: NFSv4 is disabled.
+			{
+				Config: ProviderConfig + minors("false", "false", "false"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv4_enabled", "false"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv41_enabled", "false"),
+				),
+			},
+			// nfsv4_enabled next to some minor versions is refused at plan time.
+			{
+				Config: ProviderConfig + `
+resource "powerscale_nfs_global_settings" "test" {
+	nfsv4_enabled  = true
+	nfsv41_enabled = false
+}
+`,
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`set either\s+nfsv4_enabled\s+alone`),
+			},
+			// Next to all three it must agree with them.
+			{
+				Config: ProviderConfig + `
+resource "powerscale_nfs_global_settings" "test" {
+	nfsv4_enabled  = true
+	nfsv40_enabled = false
+	nfsv41_enabled = false
+	nfsv42_enabled = false
+}
+`,
+				PlanOnly:    true,
+				ExpectError: regexp.MustCompile(`disagrees\s+with\s+the\s+minor\s+versions`),
+			},
+			// All four, consistent (as import generates them): only the minor versions are sent.
+			{
+				Config: ProviderConfig + `
+resource "powerscale_nfs_global_settings" "test" {
+	nfsv4_enabled  = true
+	nfsv40_enabled = false
+	nfsv41_enabled = false
+	nfsv42_enabled = true
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv4_enabled", "true"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv40_enabled", "false"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv41_enabled", "false"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv42_enabled", "true"),
+				),
+			},
+			// nfsv4_enabled turns every minor version back on.
+			{
+				Config: ProviderConfig + `
+resource "powerscale_nfs_global_settings" "test" {
+	nfsv4_enabled = true
+}
+`,
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv4_enabled", "true"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv40_enabled", "true"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv41_enabled", "true"),
+					resource.TestCheckResourceAttr(nfsGlobalSettings, "nfsv42_enabled", "true"),
+				),
+			},
+		},
+	})
+}

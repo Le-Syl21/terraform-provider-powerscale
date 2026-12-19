@@ -37,8 +37,10 @@ import (
 
 // Ensure provider defined types fully satisfy framework interfaces.
 var (
-	_ resource.Resource              = &NfsGlobalSettingsResource{}
-	_ resource.ResourceWithConfigure = &NfsGlobalSettingsResource{}
+	_ resource.Resource                   = &NfsGlobalSettingsResource{}
+	_ resource.ResourceWithConfigure      = &NfsGlobalSettingsResource{}
+	_ resource.ResourceWithValidateConfig = &NfsGlobalSettingsResource{}
+	_ resource.ResourceWithModifyPlan     = &NfsGlobalSettingsResource{}
 )
 
 // NewNfsGlobalSettingsResource creates a new resource.
@@ -83,8 +85,26 @@ Note that, NFS Global Settings is the native functionality of PowerScale. When c
 				Computed:            true,
 			},
 			"nfsv4_enabled": schema.BoolAttribute{
-				Description:         "True if NFSv4 is enabled.",
-				MarkdownDescription: "True if NFSv4 is enabled.",
+				Description:         "True if NFSv4 is enabled. Setting it alone enables or disables every NFSv4 minor version, and a minor version changed outside Terraform shows in the plan. OneFS reports it as true when at least one minor version is enabled. To choose the minor versions, set nfsv40_enabled, nfsv41_enabled or nfsv42_enabled instead; it may stay next to them only when all three are set and it is true exactly when one of them is.",
+				MarkdownDescription: "True if NFSv4 is enabled. Setting it alone enables or disables every NFSv4 minor version, and a minor version changed outside Terraform shows in the plan. OneFS reports it as true when at least one minor version is enabled. To choose the minor versions, set `nfsv40_enabled`, `nfsv41_enabled` or `nfsv42_enabled` instead; it may stay next to them only when all three are set and it is true exactly when one of them is.",
+				Optional:            true,
+				Computed:            true,
+			},
+			"nfsv40_enabled": schema.BoolAttribute{
+				Description:         "True if NFSv4.0 is enabled.",
+				MarkdownDescription: "True if NFSv4.0 is enabled.",
+				Optional:            true,
+				Computed:            true,
+			},
+			"nfsv41_enabled": schema.BoolAttribute{
+				Description:         "True if NFSv4.1 is enabled.",
+				MarkdownDescription: "True if NFSv4.1 is enabled.",
+				Optional:            true,
+				Computed:            true,
+			},
+			"nfsv42_enabled": schema.BoolAttribute{
+				Description:         "True if NFSv4.2 is enabled.",
+				MarkdownDescription: "True if NFSv4.2 is enabled.",
 				Optional:            true,
 				Computed:            true,
 			},
@@ -148,7 +168,7 @@ func (r *NfsGlobalSettingsResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
-	var toUpdate powerscale.V12NfsSettingsGlobalSettings
+	var toUpdate powerscale.V14NfsSettingsGlobalSettings
 	// Get param from tf input
 	err := helper.ReadFromState(ctx, &plan, &toUpdate)
 	if err != nil {
@@ -161,6 +181,7 @@ func (r *NfsGlobalSettingsResource) Create(ctx context.Context, req resource.Cre
 		return
 	}
 
+	helper.KeepNfsv4MinorVersions(&toUpdate)
 	err = helper.UpdateNfsGlobalSettings(ctx, r.client, toUpdate)
 	if err != nil {
 		errStr := constants.UpdateNfsGlobalSettingsErrorMsg + "with error: "
@@ -250,7 +271,7 @@ func (r *NfsGlobalSettingsResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
-	var toUpdate powerscale.V12NfsSettingsGlobalSettings
+	var toUpdate powerscale.V14NfsSettingsGlobalSettings
 	// Get param from tf input
 	err := helper.ReadFromState(ctx, &plan, &toUpdate)
 	if err != nil {
@@ -263,6 +284,7 @@ func (r *NfsGlobalSettingsResource) Update(ctx context.Context, req resource.Upd
 		return
 	}
 
+	helper.KeepNfsv4MinorVersions(&toUpdate)
 	err = helper.UpdateNfsGlobalSettings(ctx, r.client, toUpdate)
 	if err != nil {
 		errStr := constants.UpdateNfsGlobalSettingsErrorMsg + "with error: "
@@ -306,6 +328,40 @@ func (r *NfsGlobalSettingsResource) reportNotApplied(plan, state models.NfsGloba
 			"OneFS accepted but did not apply: "+strings.Join(left, ", ")+
 				". nfsv3_rdma_enabled needs RDMA-capable network interfaces on the cluster.")
 	}
+}
+
+// ValidateConfig refuses nfsv4_enabled next to some of the NFSv4 minor versions, or next to all three when
+// it disagrees with them: OneFS applies nfsv4_enabled to every minor version, so the result would depend on
+// which one wins.
+func (r *NfsGlobalSettingsResource) ValidateConfig(ctx context.Context, req resource.ValidateConfigRequest, resp *resource.ValidateConfigResponse) {
+	var config models.NfsGlobalSettingsModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if msg := helper.Nfsv4ConfigConflict(config); msg != "" {
+		resp.Diagnostics.AddAttributeError(path.Root("nfsv4_enabled"), "Invalid NFSv4 settings", msg)
+	}
+}
+
+// ModifyPlan gives nfsv4_enabled, set without the minor versions, its meaning in OneFS: every minor version
+// on or off. OneFS reports NFSv4 as enabled as soon as one minor version is, so without this a minor version
+// turned off outside Terraform would not show in the plan.
+func (r *NfsGlobalSettingsResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+	if req.Plan.Raw.IsNull() {
+		return
+	}
+	var config, plan models.NfsGlobalSettingsModel
+	resp.Diagnostics.Append(req.Config.Get(ctx, &config)...)
+	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	if !helper.Nfsv4SetsMinorVersions(config) {
+		return
+	}
+	plan.Nfsv40Enabled, plan.Nfsv41Enabled, plan.Nfsv42Enabled = config.Nfsv4Enabled, config.Nfsv4Enabled, config.Nfsv4Enabled
+	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 }
 
 // Delete deletes the resource.

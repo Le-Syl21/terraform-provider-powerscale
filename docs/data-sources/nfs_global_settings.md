@@ -65,7 +65,10 @@ output "powerscale_nfs_global_settings" {
 - `id` (String) Id of NFS Global settings. Readonly.
 - `nfsv3_enabled` (Boolean) True if NFSv3 is enabled.
 - `nfsv3_rdma_enabled` (Boolean) True if the RDMA is enabled for NFSv3.
-- `nfsv4_enabled` (Boolean) True if NFSv4 is enabled.
+- `nfsv40_enabled` (Boolean) True if NFSv4.0 is enabled.
+- `nfsv41_enabled` (Boolean) True if NFSv4.1 is enabled.
+- `nfsv42_enabled` (Boolean) True if NFSv4.2 is enabled.
+- `nfsv4_enabled` (Boolean) True if at least one NFSv4 minor version is enabled.
 - `rpc_maxthreads` (Number) Specifies the maximum number of threads in the nfsd thread pool.
 - `rpc_minthreads` (Number) Specifies the minimum number of threads in the nfsd thread pool.
 - `rquota_enabled` (Boolean) True if the rquota protocol is enabled.
