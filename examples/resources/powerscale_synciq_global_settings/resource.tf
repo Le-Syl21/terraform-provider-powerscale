@@ -33,5 +33,21 @@ resource "powerscale_synciq_global_settings" "example" {
   report_max_count        = 2000
 }
 
+# On a target cluster: require a password (pre-shared key) from the source policies replicating to it.
+# Each source policy then sends the same value with its own password_wo. Encryption is the preferred
+# protection; use the password only where SyncIQ encryption cannot be set up.
+variable "synciq_target_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
+resource "powerscale_synciq_global_settings" "target" {
+  # Write-only (Terraform 1.11 or later): sent whenever password_wo_version changes, never stored in
+  # the plan or state. A new password_wo_version without password_wo removes the password.
+  password_wo         = var.synciq_target_password
+  password_wo_version = 1
+}
+
 # There are other attributes as well. Please refer the documentation.
 # After the execution of above resource block, settings would have been updated on the PowerScale array. For more information, Please check the terraform state file.

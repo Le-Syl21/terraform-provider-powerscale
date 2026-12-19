@@ -40,6 +40,9 @@ type SyncIQGlobalSettingsModel struct {
 	ReportMaxAge                          types.Int64  `tfsdk:"report_max_age"`
 	RestrictTargetNetwork                 types.Bool   `tfsdk:"restrict_target_network"`
 	ReportEmail                           types.Set    `tfsdk:"report_email"`
+	PasswordWO                            types.String `tfsdk:"password_wo"`
+	PasswordWOVersion                     types.Int64  `tfsdk:"password_wo_version"`
+	PasswordSet                           types.Bool   `tfsdk:"password_set"`
 }
 
 // SyncIQGlobalSettingsDataSourceModel struct for SyncIQ global settings datasource.

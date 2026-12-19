@@ -83,6 +83,7 @@ func (r *SyncIQGlobalSettingsResource) ConfigValidators(ctx context.Context) []r
 			path.MatchRoot("service_history_max_age"),
 			path.MatchRoot("service_history_max_count"),
 			path.MatchRoot("service"),
+			path.MatchRoot("password_wo_version"),
 		),
 	}
 }
@@ -219,6 +220,32 @@ func (r *SyncIQGlobalSettingsResource) Schema(ctx context.Context, req resource.
 				Optional:            true,
 				Computed:            true,
 			},
+			"password_wo": schema.StringAttribute{
+				Description: "Write-only password (pre-shared key) that this cluster, as a SyncIQ target, requires from source policies: " +
+					"never stored in the Terraform plan or state (Terraform 1.11 or later). Sent when password_wo_version changes. " +
+					"Once set, every policy replicating to this cluster must send the same password, other jobs fail. " +
+					"Encryption is the preferred protection; the password is meant for clusters that cannot use it.",
+				MarkdownDescription: "Write-only password (pre-shared key) that this cluster, as a SyncIQ target, requires from source policies: " +
+					"never stored in the Terraform plan or state (Terraform 1.11 or later). Sent when `password_wo_version` changes. " +
+					"Once set, every policy replicating to this cluster must send the same password, other jobs fail. " +
+					"Encryption is the preferred protection; the password is meant for clusters that cannot use it.",
+				Optional:   true,
+				Sensitive:  true,
+				WriteOnly:  true,
+				Validators: []validator.String{stringvalidator.LengthBetween(1, 255), stringvalidator.NoneOf(helper.SyncIQNoPassword)},
+			},
+			"password_wo_version": schema.Int64Attribute{
+				Description: "Version of password_wo. Whenever it changes, password_wo is sent to the cluster; " +
+					"without password_wo, the target password is removed. Leave both unset to leave the password as it is.",
+				MarkdownDescription: "Version of `password_wo`. Whenever it changes, `password_wo` is sent to the cluster; " +
+					"without `password_wo`, the target password is removed. Leave both unset to leave the password as it is.",
+				Optional: true,
+			},
+			"password_set": schema.BoolAttribute{
+				Description:         "Whether this cluster requires a password from the source policies replicating to it.",
+				MarkdownDescription: "Whether this cluster requires a password from the source policies replicating to it.",
+				Computed:            true,
+			},
 			"use_workers_per_node": schema.BoolAttribute{
 				Description:         "If enabled, SyncIQ will use the deprecated workers_per_node field with worker pools functionality and limit workers accordingly.",
 				MarkdownDescription: "If enabled, SyncIQ will use the deprecated workers_per_node field with worker pools functionality and limit workers accordingly.",
@@ -294,11 +321,17 @@ func (r *SyncIQGlobalSettingsResource) Create(ctx context.Context, req resource.
 		return
 	}
 
-	diags := helper.ManageSyncIQGlobalSettings(ctx, plan, &state, r.client)
+	password, diags := helper.SyncIQTargetPassword(ctx, req.Config, !plan.PasswordWOVersion.IsNull())
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	diags = helper.ManageSyncIQGlobalSettings(ctx, plan, &state, r.client, password)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
 	}
+	state.PasswordWOVersion = plan.PasswordWOVersion
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
@@ -328,16 +361,24 @@ func (r *SyncIQGlobalSettingsResource) Update(ctx context.Context, req resource.
 	tflog.Info(ctx, "Updating SyncIQ global settings resource...")
 	var plan models.SyncIQGlobalSettingsModel
 	var state models.SyncIQGlobalSettingsModel
+	var prior models.SyncIQGlobalSettingsModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	resp.Diagnostics.Append(req.State.Get(ctx, &prior)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	diags := helper.ManageSyncIQGlobalSettings(ctx, plan, &state, r.client)
+	password, diags := helper.SyncIQTargetPassword(ctx, req.Config, !plan.PasswordWOVersion.Equal(prior.PasswordWOVersion))
+	resp.Diagnostics.Append(diags...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	diags = helper.ManageSyncIQGlobalSettings(ctx, plan, &state, r.client, password)
 	if diags.HasError() {
 		resp.Diagnostics.Append(diags...)
 		return
 	}
+	state.PasswordWOVersion = plan.PasswordWOVersion
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }

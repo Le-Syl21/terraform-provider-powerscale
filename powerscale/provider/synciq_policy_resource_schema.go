@@ -359,9 +359,9 @@ func (s *synciqPolicyResource) Schema(ctx context.Context, res resource.SchemaRe
 				},
 			},
 			"password_wo": schema.StringAttribute{
-				Description: "Write-only password of the target cluster, when the target requires one: never stored in the " +
+				Description: "Write-only password of the target cluster, when the target requires one (password_wo of its powerscale_synciq_global_settings): never stored in the " +
 					"Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever password_wo_version changes.",
-				MarkdownDescription: "Write-only password of the target cluster, when the target requires one: never stored in the " +
+				MarkdownDescription: "Write-only password of the target cluster, when the target requires one (`password_wo` of its `powerscale_synciq_global_settings`): never stored in the " +
 					"Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `password_wo_version` changes.",
 				Optional:   true,
 				Sensitive:  true,

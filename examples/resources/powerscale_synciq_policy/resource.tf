@@ -117,7 +117,8 @@ resource "powerscale_synciq_policy" "policy_when_source_modified" {
   action           = "sync"
   source_root_path = "/ifs/Source"
   target_host      = "10.10.10.9"
-  # Password of the target cluster, when the target requires one. Write-only (Terraform 1.11 or later):
+  # Password the target cluster requires, when it requires one (password_wo of its
+  # powerscale_synciq_global_settings). Write-only (Terraform 1.11 or later):
   # sent on creation and when password_wo_version changes, never stored in the plan or state.
   password_wo         = var.synciq_target_password
   password_wo_version = 1
