@@ -93,6 +93,12 @@ func (s *synciqPolicyResource) Create(ctx context.Context, req resource.CreateRe
 		return
 	}
 
+	pw, dgsWO := helper.WriteOnlyString(ctx, req.Config, path.Root("password_wo"), true)
+	resp.Diagnostics.Append(dgsWO...)
+	if pw != nil {
+		toUpdate.Password = pw
+	}
+
 	id, err := helper.CreateSyncIQPolicy(ctx, s.client, toUpdate)
 	if err != nil {
 		errStr := "Could not create syncIQ Policy with error: "
@@ -106,6 +112,7 @@ func (s *synciqPolicyResource) Create(ctx context.Context, req resource.CreateRe
 
 	state, dgs := s.GetStateByID(ctx, id)
 	state.Password = plan.Password
+	state.PasswordWOVersion = plan.PasswordWOVersion
 	resp.Diagnostics.Append(dgs...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -149,6 +156,7 @@ func (s *synciqPolicyResource) Read(ctx context.Context, req resource.ReadReques
 	}
 	state, dgs := s.GetStateByID(ctx, oldState.ID.ValueString())
 	state.Password = oldState.Password
+	state.PasswordWOVersion = oldState.PasswordWOVersion
 	resp.Diagnostics.Append(dgs...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -190,6 +198,14 @@ func (s *synciqPolicyResource) Update(ctx context.Context, req resource.UpdateRe
 		}
 	}
 
+	// the write-only password is only sent again when its version changes
+	pw, dgsWO := helper.WriteOnlyString(ctx, req.Config, path.Root("password_wo"),
+		!plan.PasswordWOVersion.Equal(OldState.PasswordWOVersion))
+	resp.Diagnostics.Append(dgsWO...)
+	if pw != nil {
+		toUpdate.Password = pw
+	}
+
 	err = helper.UpdateSyncIQPolicy(ctx, s.client, OldState.ID.ValueString(), toUpdate)
 	if err != nil {
 		errStr := "Could not update syncIQ Policy with error: "
@@ -203,6 +219,7 @@ func (s *synciqPolicyResource) Update(ctx context.Context, req resource.UpdateRe
 
 	state, dgs := s.GetStateByID(ctx, OldState.ID.ValueString())
 	state.Password = plan.Password
+	state.PasswordWOVersion = plan.PasswordWOVersion
 	resp.Diagnostics.Append(dgs...)
 	if resp.Diagnostics.HasError() {
 		return
