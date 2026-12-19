@@ -27,6 +27,10 @@ resource "powerscale_nfs_global_settings" "example" {
   #  nfsv3_enabled = true
   #  nfsv3_rdma_enabled = false
   #  nfsv4_enabled = false
+  # Either nfsv4_enabled, which turns every NFSv4 minor version on or off, or the minor versions one by one:
+  #  nfsv40_enabled = false
+  #  nfsv41_enabled = true
+  #  nfsv42_enabled = true
   #  rpc_maxthreads = 16
   #  rpc_minthreads = 16
   #  rquota_enabled = false

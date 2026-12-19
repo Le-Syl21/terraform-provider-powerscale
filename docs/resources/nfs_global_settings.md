@@ -60,6 +60,10 @@ resource "powerscale_nfs_global_settings" "example" {
   #  nfsv3_enabled = true
   #  nfsv3_rdma_enabled = false
   #  nfsv4_enabled = false
+  # Either nfsv4_enabled, which turns every NFSv4 minor version on or off, or the minor versions one by one:
+  #  nfsv40_enabled = false
+  #  nfsv41_enabled = true
+  #  nfsv42_enabled = true
   #  rpc_maxthreads = 16
   #  rpc_minthreads = 16
   #  rquota_enabled = false
@@ -78,7 +82,10 @@ resource "powerscale_nfs_global_settings" "example" {
 
 - `nfsv3_enabled` (Boolean) True if NFSv3 is enabled.
 - `nfsv3_rdma_enabled` (Boolean) True if the RDMA is enabled for NFSv3.
-- `nfsv4_enabled` (Boolean) True if NFSv4 is enabled.
+- `nfsv40_enabled` (Boolean) True if NFSv4.0 is enabled.
+- `nfsv41_enabled` (Boolean) True if NFSv4.1 is enabled.
+- `nfsv42_enabled` (Boolean) True if NFSv4.2 is enabled.
+- `nfsv4_enabled` (Boolean) True if NFSv4 is enabled. Setting it alone enables or disables every NFSv4 minor version, and a minor version changed outside Terraform shows in the plan. OneFS reports it as true when at least one minor version is enabled. To choose the minor versions, set `nfsv40_enabled`, `nfsv41_enabled` or `nfsv42_enabled` instead; it may stay next to them only when all three are set and it is true exactly when one of them is.
 - `rpc_maxthreads` (Number) Specifies the maximum number of threads in the nfsd thread pool.
 - `rpc_minthreads` (Number) Specifies the minimum number of threads in the nfsd thread pool.
 - `rquota_enabled` (Boolean) True if the rquota protocol is enabled.

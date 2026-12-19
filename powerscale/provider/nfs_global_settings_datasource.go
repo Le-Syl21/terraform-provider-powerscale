@@ -74,8 +74,23 @@ func (d *NfsGlobalSettingsDataSource) Schema(ctx context.Context, req datasource
 				Computed:            true,
 			},
 			"nfsv4_enabled": schema.BoolAttribute{
-				Description:         "True if NFSv4 is enabled.",
-				MarkdownDescription: "True if NFSv4 is enabled.",
+				Description:         "True if at least one NFSv4 minor version is enabled.",
+				MarkdownDescription: "True if at least one NFSv4 minor version is enabled.",
+				Computed:            true,
+			},
+			"nfsv40_enabled": schema.BoolAttribute{
+				Description:         "True if NFSv4.0 is enabled.",
+				MarkdownDescription: "True if NFSv4.0 is enabled.",
+				Computed:            true,
+			},
+			"nfsv41_enabled": schema.BoolAttribute{
+				Description:         "True if NFSv4.1 is enabled.",
+				MarkdownDescription: "True if NFSv4.1 is enabled.",
+				Computed:            true,
+			},
+			"nfsv42_enabled": schema.BoolAttribute{
+				Description:         "True if NFSv4.2 is enabled.",
+				MarkdownDescription: "True if NFSv4.2 is enabled.",
 				Computed:            true,
 			},
 			"rpc_maxthreads": schema.Int64Attribute{
