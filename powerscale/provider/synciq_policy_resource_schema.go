@@ -20,6 +20,7 @@ package provider
 import (
 	"context"
 
+	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/listvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/objectvalidator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
@@ -350,9 +351,28 @@ func (s *synciqPolicyResource) Schema(ctx context.Context, res resource.SchemaRe
 				Sensitive:           true,
 				Description:         "The password for the target cluster. This field is not readable.",
 				MarkdownDescription: "The password for the target cluster. This field is not readable.",
+				DeprecationMessage:  "The password is stored in clear in the Terraform state. Use password_wo and password_wo_version instead (Terraform 1.11 or later).",
 				Validators: []validator.String{
 					stringvalidator.LengthBetween(1, 255),
+					stringvalidator.PreferWriteOnlyAttribute(path.MatchRoot("password_wo")),
+					stringvalidator.ConflictsWith(path.MatchRoot("password_wo")),
 				},
+			},
+			"password_wo": schema.StringAttribute{
+				Description: "Write-only password of the target cluster, when the target requires one: never stored in the " +
+					"Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever password_wo_version changes.",
+				MarkdownDescription: "Write-only password of the target cluster, when the target requires one: never stored in the " +
+					"Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `password_wo_version` changes.",
+				Optional:   true,
+				Sensitive:  true,
+				WriteOnly:  true,
+				Validators: []validator.String{stringvalidator.LengthBetween(1, 255)},
+			},
+			"password_wo_version": schema.Int64Attribute{
+				Description:         "Version of password_wo. Change it (for example increment it) to send the password to the cluster again.",
+				MarkdownDescription: "Version of `password_wo`. Change it (for example increment it) to send the password to the cluster again.",
+				Optional:            true,
+				Validators:          []validator.Int64{int64validator.AlsoRequires(path.MatchRoot("password_wo"))},
 			},
 			"priority": schema.Int64Attribute{
 				Optional:            true,

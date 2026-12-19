@@ -26,6 +26,12 @@ resource "powerscale_synciq_peer_certificate" "cert_10_10_10_10" {
 }
 
 # PowerScale Sync IQ Policies can be used to replicate files or directories from one cluster to another. 
+variable "synciq_target_password" {
+  type      = string
+  sensitive = true
+  ephemeral = true
+}
+
 resource "powerscale_synciq_policy" "policy" {
   # Required
   name             = "policy1"
@@ -111,8 +117,11 @@ resource "powerscale_synciq_policy" "policy_when_source_modified" {
   action           = "sync"
   source_root_path = "/ifs/Source"
   target_host      = "10.10.10.9"
-  password         = "W0ulntUWannaKn0w"
-  target_path      = "/ifs/Sink2"
+  # Password of the target cluster, when the target requires one. Write-only (Terraform 1.11 or later):
+  # sent on creation and when password_wo_version changes, never stored in the plan or state.
+  password_wo         = var.synciq_target_password
+  password_wo_version = 1
+  target_path         = "/ifs/Sink2"
 
   # scheduling
   schedule  = "when-source-modified"
