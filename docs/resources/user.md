@@ -144,9 +144,9 @@ variable "user_password" {
 - `query_force` (Boolean) If true, skip validation checks when creating user. Need to be true, when changing user UID.
 - `query_provider` (String) Specifies the provider type. Cannot be updated.
 - `query_zone` (String) Specifies the zone that the object belongs to. Cannot be updated.
-- `roles` (List of String) List of roles, the user is assigned.
+- `roles` (List of String) List of roles the user is assigned. Leave unset to leave the user's roles to powerscale_role (or to anything else): Terraform then keeps whatever OneFS reports. Set it (an empty list removes every role) to manage them here; do not manage the same membership both here and in powerscale_role.
 - `shell` (String) Specifies a path to the shell for the user.
-- `sid` (String) Specifies a security identifier. Cannot be updated.
+- `sid` (String) Specifies a security identifier, for example SID:S-1-5-21-...-2001. Cannot be updated: changing it fails the plan, as OneFS cannot change the SID of a user.
 - `uid` (Number) Specifies a numeric user identifier.
 - `unlock` (Boolean) If true, the user account should be unlocked.
 

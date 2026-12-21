@@ -124,8 +124,6 @@ resource "powerscale_adsprovider" "ads_test" {
 ### Required
 
 - `name` (String) Specifies the Active Directory provider name.
-- `password` (String, Sensitive) Specifies the password used during domain join.
-- `user` (String) Specifies the user name that has permission to join a machine to the given domain.
 
 ### Optional
 
@@ -165,6 +163,7 @@ resource "powerscale_adsprovider" "ads_test" {
 - `node_dc_affinity_timeout` (Number) Specifies the timeout for the domain controller for which the local node has affinity.
 - `nss_enumeration` (Boolean) Enables the Active Directory provider to respond to 'getpwent' and 'getgrent' requests.
 - `organizational_unit` (String) Specifies the organizational unit.
+- `password` (String, Sensitive) Specifies the password used during domain join. Required, with `user`, only to join: OneFS never returns them, so an imported provider needs neither.
 - `reset_schannel` (Boolean) Resets the secure channel to the primary domain.
 - `restrict_findable` (Boolean) Check the provider for filtered lists of findable and unfindable users and groups.
 - `rpc_call_timeout` (Number) The maximum amount of time (in seconds) an RPC call to Active Directory is allowed to take.
@@ -175,6 +174,7 @@ resource "powerscale_adsprovider" "ads_test" {
 - `store_sfu_mappings` (Boolean) Stores SFU mappings permanently in the ID mapper.
 - `unfindable_groups` (Set of String) Specifies groups that cannot be resolved by the provider.
 - `unfindable_users` (Set of String) Specifies users that cannot be resolved by the provider.
+- `user` (String) Specifies the user name that has permission to join a machine to the given domain. Required to join (create); OneFS does not return it, so it is not read back.
 
 ### Read-Only
 
