@@ -86,9 +86,11 @@ resource "powerscale_snapshot" "snap" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `expires` (Number) The Unix Epoch time the snapshot expires and becomes eligible for automatic deletion; `0` means it never expires. Set it to change the expiry; at creation it takes precedence over `set_expires`. Left out of the configuration, the expiry the snapshot has is kept.
 - `name` (String) The user or system supplied snapshot name. This will be null for snapshots pending delete. Only alphanumeric characters, underscores ( _ ), and hyphens (-) are allowed.
-- `set_expires` (String) The amount of time before the snapshot expires and becomes eligible for automatic deletion, counted from its creation: `Never` (default), `1 Day`, `1 Week` or `1 Month`. Write-only (Terraform 1.11 or later): it is only used to create the snapshot and is not stored in the state, so changing it later does nothing; set `expires` to move the expiry of an existing snapshot.
+- `set_expires` (String, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) The amount of time before the snapshot expires and becomes eligible for automatic deletion, counted from its creation: `Never` (default), `1 Day`, `1 Week` or `1 Month`. Write-only (Terraform 1.11 or later): it is only used to create the snapshot and is not stored in the state, so changing it later does nothing; set `expires` to move the expiry of an existing snapshot.
 - `zone` (String) The access zone of the snapshot, for a path inside a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone can only reach those snapshots with their zone. Not needed when the provider is connected to that zone. Changing it replaces the snapshot.
 
 ### Read-Only

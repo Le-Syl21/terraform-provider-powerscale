@@ -99,9 +99,11 @@ resource "powerscale_support_assist" "test" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `accepted_terms` (Boolean) Set T&C accepted or rejected status
 - `access_key` (String, Sensitive, Deprecated) SupportAssist access key
-- `access_key_wo` (String, Sensitive) Write-only SupportAssist access key: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent with `pin_wo` on creation and whenever `access_key_wo_version` changes.
+- `access_key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only SupportAssist access key: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent with `pin_wo` on creation and whenever `access_key_wo_version` changes.
 - `access_key_wo_version` (Number) Version of `access_key_wo` and `pin_wo`. Change it (for example increment it) to provision the cluster again.
 - `automatic_case_creation` (Boolean) True indicates automatic case creation is enabled
 - `connections` (Attributes) (see [below for nested schema](#nestedatt--connections))
@@ -109,7 +111,7 @@ resource "powerscale_support_assist" "test" {
 - `enable_download` (Boolean) True indicates downloads are enabled
 - `enable_remote_support` (Boolean) Allow remote support.
 - `pin` (String, Sensitive, Deprecated) SupportAssist pin
-- `pin_wo` (String, Sensitive) Write-only SupportAssist pin: never stored in the Terraform plan or state (Terraform 1.11 or later).
+- `pin_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only SupportAssist pin: never stored in the Terraform plan or state (Terraform 1.11 or later).
 - `supportassist_enabled` (Boolean) Whether SupportAssist is enabled
 - `telemetry` (Attributes) (see [below for nested schema](#nestedatt--telemetry))
 

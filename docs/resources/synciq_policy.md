@@ -182,6 +182,8 @@ resource "powerscale_synciq_policy" "policy_when_source_modified" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `accelerated_failback` (Boolean) If set to true, SyncIQ will perform failback configuration tasks during the next job run, rather than waiting to perform those tasks during the failback process. Performing these tasks ahead of time will increase the speed of failback operations.
 - `allow_copy_fb` (Boolean) If set to true, SyncIQ will allow a policy with copy action failback which is not supported by default.
 - `bandwidth_reservation` (Number) The desired bandwidth reservation for this policy in kb/s. This feature will not activate unless a SyncIQ bandwidth rule is in effect.
@@ -208,7 +210,7 @@ resource "powerscale_synciq_policy" "policy_when_source_modified" {
 - `ocsp_address` (String) The address of the OCSP responder to which to connect. Set to empty string to disable OCSP.
 - `ocsp_issuer_certificate_id` (String) The ID of the certificate authority that issued the certificate whose revocation status is being checked. Set to empty string to disable certificate verification.
 - `password` (String, Sensitive, Deprecated) The password for the target cluster. This field is not readable.
-- `password_wo` (String, Sensitive) Write-only password of the target cluster, when the target requires one (`password_wo` of its `powerscale_synciq_global_settings`): never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `password_wo_version` changes.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only password of the target cluster, when the target requires one (`password_wo` of its `powerscale_synciq_global_settings`): never stored in the Terraform plan or state (Terraform 1.11 or later). Sent on creation and whenever `password_wo_version` changes.
 - `password_wo_version` (Number) Version of `password_wo`. Change it (for example increment it) to send the password to the cluster again.
 - `priority` (Number) Determines the priority level of a policy. Policies with higher priority will have precedence to run over lower priority policies. Valid range is [0, 1]. Default is 0.
 - `report_max_age` (Number) Length of time (in seconds) a policy report will be stored.

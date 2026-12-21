@@ -19,7 +19,7 @@ linkTitle: "powerscale_user_group"
 page_title: "powerscale_user_group Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the User Group entity of PowerScale Array. We can Create, Update and Delete the User Group using this resource. We can also import an existing User Group from PowerScale array. PowerScale User Group allows you to do operations on a set of users, groups and well-knowns. Renaming is not supported: OneFS cannot rename a group. Changing name fails the plan; to use another name, delete this resource and create a new powerscaleusergroup with the required configuration. The new group gets a new SID and GID unless they are set, so its files, ACLs, members and roles do not carry over.
+  This resource is used to manage the User Group entity of PowerScale Array. We can Create, Update and Delete the User Group using this resource. We can also import an existing User Group from PowerScale array. PowerScale User Group allows you to do operations on a set of users, groups and well-knowns. Renaming is not supported: OneFS cannot rename a group. Changing name fails the plan; to use another name, delete this resource and create a new powerscale_user_group with the required configuration. The new group gets a new SID and GID unless they are set, so its files, ACLs, members and roles do not carry over.
 ---
 
 # powerscale_user_group (Resource)

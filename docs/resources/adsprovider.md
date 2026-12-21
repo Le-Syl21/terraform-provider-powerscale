@@ -127,6 +127,8 @@ resource "powerscale_adsprovider" "ads_test" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `allocate_gids` (Boolean) Allocates an ID for an unmapped Active Directory (ADS) group. ADS groups without GIDs can be proactively assigned a GID by the ID mapper. If the ID mapper option is disabled, GIDs are not proactively assigned, and when a primary group for a user does not include a GID, the system may allocate one.
 - `allocate_uids` (Boolean) Allocates a user ID for an unmapped Active Directory (ADS) user. ADS users without UIDs can be proactively assigned a UID by the ID mapper. IF the ID mapper option is disabled, UIDs are not proactively assigned, and when an identify for a user does not include a UID, the system may allocate one.
 - `assume_default_domain` (Boolean) Enables lookup of unqualified user names in the primary domain.
@@ -164,7 +166,7 @@ resource "powerscale_adsprovider" "ads_test" {
 - `nss_enumeration` (Boolean) Enables the Active Directory provider to respond to 'getpwent' and 'getgrent' requests.
 - `organizational_unit` (String) Specifies the organizational unit.
 - `password` (String, Sensitive, Deprecated) Specifies the password used during domain join. Stored in clear in the state: use `password_wo` instead.
-- `password_wo` (String, Sensitive) Password of `user`, used to join the domain (create) and sent with updates. Write-only: never stored in the plan or the state. Required, with `user`, only to join: OneFS never returns them, so an imported provider needs neither.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of `user`, used to join the domain (create) and sent with updates. Write-only: never stored in the plan or the state. Required, with `user`, only to join: OneFS never returns them, so an imported provider needs neither.
 - `reset_schannel` (Boolean) Resets the secure channel to the primary domain.
 - `restrict_findable` (Boolean) Check the provider for filtered lists of findable and unfindable users and groups.
 - `rpc_call_timeout` (Number) The maximum amount of time (in seconds) an RPC call to Active Directory is allowed to take.

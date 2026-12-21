@@ -129,6 +129,8 @@ variable "user_password" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `domain` (String) Specifies the domain that the object is part of. Cannot be updated.
 - `email` (String) Specifies an email address.
 - `enabled` (Boolean) If true, the authenticated user is enabled. Defaults to `false`, unlike OneFS (which enables new users): an active account must say so with `enabled = true`.
@@ -137,7 +139,7 @@ variable "user_password" {
 - `home_directory` (String) Specifies a home directory for the user.
 - `password` (String, Sensitive, Deprecated) Sets or Changes the password for the user. Deprecated: the value is stored in clear in the Terraform state, use `password_wo` and `password_wo_version` instead.
 - `password_expires` (Boolean) If true, the password is allowed to expire.
-- `password_wo` (String, Sensitive) Write-only password for the user: never stored in the Terraform plan or state (Terraform 1.11 or later). It is sent to the cluster on creation and whenever `password_wo_version` changes.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only password for the user: never stored in the Terraform plan or state (Terraform 1.11 or later). It is sent to the cluster on creation and whenever `password_wo_version` changes.
 - `password_wo_version` (Number) Version of `password_wo`. Change it (for example increment it) to send a new `password_wo` to the cluster.
 - `primary_group` (String) Specifies the name of the primary group.
 - `prompt_password_change` (Boolean) If true, Prompts the user to change their password at the next login.

@@ -95,10 +95,12 @@ resource "powerscale_cloud_account" "example" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `account_id` (String) (`s3` only) Numeric ID of the account.
 - `acknowledge_force_delete` (Boolean) Allow destroying the account, knowing that the files archived through it can no longer be recalled. Defaults to `false`.
 - `enabled` (Boolean) Whether the account is enabled.
-- `key_wo` (String, Sensitive) Write-only authentication key (secret key for S3-like services): never stored in the Terraform plan or state (Terraform 1.11 or later). Needed to create the account; sent again whenever `key_wo_version` changes.
+- `key_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only authentication key (secret key for S3-like services): never stored in the Terraform plan or state (Terraform 1.11 or later). Needed to create the account; sent again whenever `key_wo_version` changes.
 - `key_wo_version` (Number) Version of `key_wo`. Change it (for example increment it) to send a new `key_wo` to the cluster.
 - `proxy` (String) ID or name of the network proxy to reach the cloud through.
 - `skip_ssl_validation` (Boolean) Skip the verification of the cloud's TLS certificate (a self-signed certificate, for instance).

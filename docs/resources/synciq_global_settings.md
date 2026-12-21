@@ -90,6 +90,8 @@ resource "powerscale_synciq_global_settings" "target" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `bandwidth_reservation_reserve_absolute` (Number) The amount of SyncIQ bandwidth to reserve in kb/s for policies that did not specify a bandwidth reservation. This field takes precedence over bandwidth_reservation_reserve_percentage.
 - `bandwidth_reservation_reserve_percentage` (Number) The percentage of SyncIQ bandwidth to reserve for policies that did not specify a bandwidth reservation.
 - `cluster_certificate_id` (String) The ID of this cluster's certificate being used for encryption.
@@ -98,7 +100,7 @@ resource "powerscale_synciq_global_settings" "target" {
 - `force_interface` (Boolean) NOTE: This field should not be changed without the help of PowerScale support.  Default for the "force_interface" property that will be applied to each new sync policy unless otherwise specified at the time of policy creation.  Determines whether data is sent only through the subnet and pool specified in the "source_network" field. This option can be useful if there are multiple interfaces for the given source subnet.
 - `ocsp_address` (String) The address of the OCSP responder to which to connect.
 - `ocsp_issuer_certificate_id` (String) The ID of the certificate authority that issued the certificate whose revocation status is being checked.
-- `password_wo` (String, Sensitive) Write-only password (pre-shared key) that this cluster, as a SyncIQ target, requires from source policies: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent when `password_wo_version` changes. Once set, every policy replicating to this cluster must send the same password, other jobs fail. Encryption is the preferred protection; the password is meant for clusters that cannot use it.
+- `password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Write-only password (pre-shared key) that this cluster, as a SyncIQ target, requires from source policies: never stored in the Terraform plan or state (Terraform 1.11 or later). Sent when `password_wo_version` changes. Once set, every policy replicating to this cluster must send the same password, other jobs fail. Encryption is the preferred protection; the password is meant for clusters that cannot use it.
 - `password_wo_version` (Number) Version of `password_wo`. Whenever it changes, `password_wo` is sent to the cluster; without `password_wo`, the target password is removed. Leave both unset to leave the password as it is.
 - `preferred_rpo_alert` (Number) If specified, display as default RPO Alert value for new policy creation via WebUI.
 - `renegotiation_period` (Number) If specified, the duration to persist encrypted connection before forcing a renegotiation.

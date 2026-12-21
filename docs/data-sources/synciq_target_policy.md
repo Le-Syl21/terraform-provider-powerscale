@@ -19,7 +19,7 @@ linkTitle: "powerscale_synciq_target_policy"
 page_title: "powerscale_synciq_target_policy Data Source - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  Lists the SyncIQ policies of other clusters that replicate to this cluster (isi sync target list), with their failover / failback state: writesdisabled while the source replicates, writesenabled after a failover (allow_write).
+  Lists the SyncIQ policies of other clusters that replicate to this cluster (isi sync target list), with their failover / failback state: writes_disabled while the source replicates, writes_enabled after a failover (allow_write).
 ---
 
 # powerscale_synciq_target_policy (Data Source)
