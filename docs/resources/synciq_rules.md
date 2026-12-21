@@ -19,12 +19,12 @@ linkTitle: "powerscale_synciq_rules"
 page_title: "powerscale_synciq_rules Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array.
+  This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array. Destroying the resource deletes every performance rule of the cluster.
 ---
 
 # powerscale_synciq_rules (Resource)
 
-This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array.
+This resource is used to manage all the SyncIQ replication Performance Rule entities on PowerScale array. Destroying the resource deletes every performance rule of the cluster.
 
 
 ## Example Usage
