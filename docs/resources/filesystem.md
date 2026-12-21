@@ -144,6 +144,7 @@ resource "powerscale_filesystem" "ifs_testdir" {
 - `overwrite` (Boolean) Deletes and replaces the existing user attributes and ACLs of the directory with user-specified attributes if set to true.
 - `query_zone` (String) Specifies the zone that the object belongs to. Optional and will default to the default access zone if one is not set.
 - `recursive` (Boolean) Creates intermediate folders recursively when set to true.
+- `snaprevert_domain` (Boolean) Makes the directory the root of a SnapRevert domain, which `powerscale_snapshot_restore` needs to revert a snapshot of it. OneFS recommends marking the directory while it is empty, at its creation: the DomainMark job then has nothing to walk. It needs the SyncIQ service on. Setting it to `false` removes the domain; left out, the domain is not managed. OneFS has no API to read SnapRevert domains back, so a change made outside Terraform is not detected (on the cluster, `isi_classic domain list --wide` shows them). The domain follows the directory when it moves and goes away with it.
 
 ### Read-Only
 

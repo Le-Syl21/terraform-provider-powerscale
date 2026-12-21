@@ -104,6 +104,7 @@ Optional:
 - `sort` (String) The field that will be used for sorting.
 - `state` (String) The state of the snapshot.
 - `type` (String) The type of the snapshot.
+- `zone` (String) Access zone whose snapshots are listed, for a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone only sees them with their zone.
 
 
 <a id="nestedatt--snapshots_details"></a>
@@ -130,3 +131,4 @@ Read-Only:
 - `state` (String) Snapshot state.
 - `target_id` (Number) The ID of the snapshot pointed to if this is an alias. An alias to the live filesystem is represented by the value -1.
 - `target_name` (String) The name of the snapshot pointed to if this is an alias.
+- `zone` (String) Access zone of the snapshot, as given in the filter.
