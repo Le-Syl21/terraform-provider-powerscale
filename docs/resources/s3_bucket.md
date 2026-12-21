@@ -93,8 +93,8 @@ resource "powerscale_s3_bucket" "s3_bucket_example" {
 
 ### Required
 
-- `name` (String) Bucket name.
-- `path` (String) Path of bucket within /ifs.
+- `name` (String) Bucket name. Changing it replaces the bucket (OneFS cannot rename a bucket).
+- `path` (String) Path of bucket within /ifs. Changing it replaces the bucket (the directory and its objects stay).
 
 ### Optional
 
@@ -102,8 +102,8 @@ resource "powerscale_s3_bucket" "s3_bucket_example" {
 - `create_path` (Boolean) Create path if does not exist.
 - `description` (String) Description for this S3 bucket.
 - `object_acl_policy` (String) Set behavior of modifying object acls.
-- `owner` (String) Specifies the name of the owner.
-- `zone` (String) Zone Name.
+- `owner` (String) Specifies the name of the owner. Changing it replaces the bucket (OneFS cannot change the owner of a bucket).
+- `zone` (String) Zone Name. Changing it replaces the bucket.
 
 ### Read-Only
 
