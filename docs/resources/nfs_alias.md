@@ -67,7 +67,7 @@ resource "powerscale_nfs_alias" "example" {
 ### Required
 
 - `name` (String) Specifies the name by which the alias can be referenced.
-- `path` (String) Specifies the path to which the alias points. Changing it replaces the alias.
+- `path` (String) Specifies the path to which the alias points.
 
 ### Optional
 
