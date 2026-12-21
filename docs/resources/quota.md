@@ -104,7 +104,7 @@ resource "powerscale_quota" "quota_test" {
 - `persona` (Attributes) Specifies the persona of the file group. persona is required for user and group type. (see [below for nested schema](#nestedatt--persona))
 - `thresholds` (Attributes) The thresholds of quota. To clear any threshold, set it to `0`. (see [below for nested schema](#nestedatt--thresholds))
 - `thresholds_on` (String) Thresholds apply on quota accounting metric.
-- `zone` (String) Optional named zone to use for user and group resolution.
+- `zone` (String) Optional named zone. The quota path must lie within that access zone, which is also used for user and group resolution.
 
 ### Read-Only
 
