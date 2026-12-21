@@ -19,12 +19,12 @@ linkTitle: "powerscale_accesszone"
 page_title: "powerscale_accesszone Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone.
+  This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone. Destroying a zone leaves its base directory and the home directories OneFS created for its local users: OneFS never deletes data. OneFS refuses to move the base path while the local provider home directory template (/ifs/<zone>/home/%U by default) points under the old one.
 ---
 
 # powerscale_accesszone (Resource)
 
-This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone.
+This resource is used to manage the Access Zone entity of PowerScale Array. We can Create, Update and Delete the Access Zone using this resource. We can also import an existing Access Zone from PowerScale array. PowerScale access zones allow you to isolate data and control who can access data in each zone. Destroying a zone leaves its base directory and the home directories OneFS created for its local users: OneFS never deletes data. OneFS refuses to move the base path while the local provider home directory template (`/ifs/<zone>/home/%U` by default) points under the old one.
 
 
 ## Example Usage
@@ -57,11 +57,17 @@ resource "powerscale_accesszone" "zone" {
   name = "testAccessZoneSample"
 
   # Required Groupnet identifier to be assoicated with this access zone
-  # Note can not be changed after the access zone is created
+  # Note OneFS cannot move a zone to another groupnet: changing it replaces the zone
   groupnet = "groupnet0"
 
   # Required Specifies the access zone base directory path
-  path = "/ifs"
+  path = "/ifs/testAccessZoneSample"
+
+  # Optional: create the base directory if it does not exist (default false, as in OneFS)
+  create_path = true
+
+  # Optional: accept a base path that overlaps another zone (default false: OneFS refuses it)
+  # force_overlap = true
 
   # Optional pecifies the list of authentication providers available on this access zone
   # A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'.
@@ -73,6 +79,7 @@ resource "powerscale_accesszone" "zone" {
     "lsa-activedirectory-provider:adsProviderName",
     "lsa-ldap-provider:testProvider",
   ]
+
 }
 
 # After the execution of above resource block, accesszone would have been created on the PowerScale array. For more information, Please check the terraform state file.
@@ -83,20 +90,21 @@ resource "powerscale_accesszone" "zone" {
 
 ### Required
 
-- `groupnet` (String) Groupnet identifier. Cannot be updated.
+- `groupnet` (String) Groupnet identifier. OneFS cannot move a zone to another groupnet: changing it replaces the zone.
 - `name` (String) Specifies the access zone name.
 - `path` (String) Specifies the access zone base directory path.
 
 ### Optional
 
-- `custom_auth_providers` (List of String) An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'.
+- `create_path` (Boolean) Create the base directory (`path`) when it does not exist. Defaults to `false`, as in OneFS: the directory must then exist. Sent with a path change too; not read back from OneFS.
+- `custom_auth_providers` (List of String) An optional parameter which adds new auth_providers to the access zone. A provider name should be of the form '[provider-type:]provider-name', the provider-type defaults to 'lsa-local-provider'. OneFS creates the zone's own local provider (`lsa-local-provider:<zone name>`) with the zone and adds it after the listed ones; list it to choose its position.
+- `force_overlap` (Boolean) Accept a base path that overlaps the base path of another zone. Defaults to `false`: OneFS then refuses an overlapping path. Sent with a create or a path change; not read back from OneFS.
 
 ### Read-Only
 
 - `alternate_system_provider` (String) Specifies an alternate system provider.
 - `auth_providers` (List of String) Specifies the list of authentication providers available on this access zone.
 - `cache_entry_expiry` (Number) Specifies amount of time in seconds to cache a user/group.
-- `create_path` (Boolean) Determines if a path is created when a path does not exist.
 - `home_directory_umask` (Number) Specifies the permissions set on automatically created user home directories.
 - `id` (String) Specifies the system-assigned ID for the access zone. This value is returned when an access zone is created through the POST method
 - `ifs_restricted` (Attributes List) Specifies a list of users and groups that have read and write access to /ifs. (see [below for nested schema](#nestedatt--ifs_restricted))
