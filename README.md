@@ -262,6 +262,80 @@ make install
 ```
 Then follow [installation from public repo](#installation-from-public-repository)
 
+## Installation without the Terraform Registry (this fork)
+
+This fork carries fixes and features that are not in a Dell release yet. Its builds are published as
+[GitHub releases](https://github.com/Le-Syl21/terraform-provider-powerscale/releases), not on the
+Terraform Registry, so Terraform has to find them locally. The provider keeps its address,
+`dell/powerscale`: your configurations stay the same and move back to the Registry by removing the
+local copy once Dell ships the changes.
+
+### 1. Download and check the archive
+
+Get the zip for your platform, the `SHA256SUMS` file and its `.sig` from the release page, then:
+
+```sh
+VERSION=1.9.0-rework.1
+sha256sum --ignore-missing -c terraform-provider-powerscale_${VERSION}_SHA256SUMS
+# on macOS: shasum -a 256 -c, the lines of the files you did not download report as missing
+# optional: check the signature (key 7C992616BBBABCA0, also attached to the release)
+gpg --import terraform-provider-powerscale_${VERSION}_gpg-public-key.asc
+gpg --verify terraform-provider-powerscale_${VERSION}_SHA256SUMS.sig terraform-provider-powerscale_${VERSION}_SHA256SUMS
+```
+
+Do not unzip the archive: Terraform reads the zip as is.
+
+### 2. Put it where Terraform looks for it
+
+**For one user:** Terraform always checks the plugins directory of the user, before the Registry.
+
+```sh
+# Linux and macOS
+mkdir -p ~/.terraform.d/plugins/registry.terraform.io/dell/powerscale
+cp terraform-provider-powerscale_${VERSION}_<os>_<arch>.zip ~/.terraform.d/plugins/registry.terraform.io/dell/powerscale/
+```
+
+On Windows the directory is `%APPDATA%\terraform.d\plugins\registry.terraform.io\dell\powerscale`.
+
+**For a team or a CI runner:** put the zip in a shared directory with the same
+`registry.terraform.io/dell/powerscale/` layout and point Terraform to it from the CLI configuration
+(`~/.terraformrc`, `%APPDATA%\terraform.rc` on Windows, or the file named by `TF_CLI_CONFIG_FILE`):
+
+```hcl
+provider_installation {
+  filesystem_mirror {
+    path    = "/opt/terraform/providers"
+    include = ["registry.terraform.io/dell/powerscale"]
+  }
+  direct {
+    exclude = ["registry.terraform.io/dell/powerscale"]
+  }
+}
+```
+
+Every other provider is still downloaded from the Registry.
+
+### 3. Pin the version
+
+Fork versions are pre-releases, which Terraform only selects when they are named exactly:
+
+```tf
+terraform {
+  required_providers {
+    powerscale = {
+      source  = "dell/powerscale"
+      version = "1.9.0-rework.1"
+    }
+  }
+}
+```
+
+`terraform init` then reports `Installed dell/powerscale v1.9.0-rework.1 (unauthenticated)`:
+Terraform only checks signatures for providers downloaded from a registry, which is why step 1
+checks the archive. The lock file records the hash for your platform only; to share it with other
+platforms, run `terraform providers lock -fs-mirror=<directory> -platform=linux_amd64 -platform=windows_amd64 …`
+with the zips of those platforms in the mirror.
+
 ## SSL Certificate Verification
 
 For SSL verifcation on RHEL, these steps can be performed:
