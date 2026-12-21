@@ -113,7 +113,9 @@ resource "powerscale_accesszone" "zone" {
 - `map_untrusted` (String) Maps untrusted domains to this NetBIOS domain during authentication; "" for none. Leave unset to keep the value on the cluster.
 - `negative_cache_entry_expiry` (Number) Specifies number of seconds the negative cache entry is valid. Leave unset to keep the value on the cluster.
 - `netbios_name` (String) Specifies the NetBIOS name; "" for none. Leave unset to keep the value on the cluster.
+- `quota_zone_aware` (Boolean) Zone administrators manage the quotas within the zone, and the quotas of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (`isi cluster config modify --zone-aware-default`), `false` out of the box.
 - `skeleton_directory` (String) Specifies the skeleton directory that is used for user home directories. Leave unset to keep the value on the cluster.
+- `snapshot_zone_aware` (Boolean) Zone administrators manage the snapshots within the zone, and the snapshots of the zone are kept apart from those of the other zones. OneFS 9.16 and later; null on earlier releases. Defaults to the cluster setting (`isi cluster config modify --zone-aware-default`), `false` out of the box.
 
 ### Read-Only
 

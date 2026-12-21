@@ -109,7 +109,9 @@ Read-Only:
 - `negative_cache_entry_expiry` (Number) Specifies number of seconds the negative cache entry is valid.
 - `netbios_name` (String) Specifies the NetBIOS name.
 - `path` (String) Specifies the access zone base directory path.
+- `quota_zone_aware` (Boolean) Zone administrators manage the quotas within the zone. OneFS 9.16 and later; null on earlier releases.
 - `skeleton_directory` (String) Specifies the skeleton directory that is used for user home directories.
+- `snapshot_zone_aware` (Boolean) Zone administrators manage the snapshots within the zone. OneFS 9.16 and later; null on earlier releases.
 - `system` (Boolean) True if the access zone is built-in.
 - `system_provider` (String) Specifies the system provider for the access zone.
 - `user_mapping_rules` (List of String) Specifies the current ID mapping rules.
