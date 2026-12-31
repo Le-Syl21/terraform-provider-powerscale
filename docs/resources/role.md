@@ -101,7 +101,7 @@ resource "powerscale_role" "role_test" {
 - `description` (String) Specifies the description of the role.
 - `members` (Attributes List) Specifies the users or groups that have this role. (see [below for nested schema](#nestedatt--members))
 - `privileges` (Attributes List) Specifies the privileges granted by this role. (see [below for nested schema](#nestedatt--privileges))
-- `zone` (String) Specifies which access zone to use.
+- `zone` (String) Specifies which access zone to use. Defaults to `System`.
 
 ### Read-Only
 
@@ -113,7 +113,7 @@ resource "powerscale_role" "role_test" {
 Optional:
 
 - `id` (String) Specifies the serialized form of a persona, which can be 'UID:0'
-- `name` (String) Specifies the persona name, which must be combined with a type.
+- `name` (String) Specifies the persona name, which must be combined with a type. Give either id, or name and type; when both are given (as in a generated configuration), OneFS uses id.
 - `type` (String) Specifies the type of persona, which must be combined with a name.
 
 

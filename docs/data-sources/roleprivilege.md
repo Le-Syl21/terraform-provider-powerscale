@@ -91,7 +91,7 @@ output "powerscale_roleprivilege_data_all" {
 
 Optional:
 
-- `names` (Set of String) Filter Role Privileges by names.
+- `names` (Set of String) Filter Role Privileges by names: a privilege matches when its name contains one of these strings (case-insensitive).
 
 
 <a id="nestedatt--role_privileges_details"></a>
