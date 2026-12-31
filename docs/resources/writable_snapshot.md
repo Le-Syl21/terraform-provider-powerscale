@@ -19,12 +19,12 @@ linkTitle: "powerscale_writable_snapshot"
 page_title: "powerscale_writable_snapshot Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  
+  This resource is used to manage the Writable Snapshot entity of PowerScale Array. A writable snapshot is a writable copy of a snapshot, presented at the destination path. We can Create and Delete the Writable Snapshot using this resource: changing the source snapshot or the destination path replaces it. We can also import an existing Writable Snapshot from PowerScale array.
 ---
 
 # powerscale_writable_snapshot (Resource)
 
-
+This resource is used to manage the Writable Snapshot entity of PowerScale Array. A writable snapshot is a writable copy of a snapshot, presented at the destination path. We can Create and Delete the Writable Snapshot using this resource: changing the source snapshot or the destination path replaces it. We can also import an existing Writable Snapshot from PowerScale array.
 
 
 ## Example Usage

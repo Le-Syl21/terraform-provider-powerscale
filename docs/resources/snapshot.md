@@ -75,12 +75,12 @@ resource "powerscale_snapshot" "snap" {
 
 ### Required
 
-- `path` (String) The /ifs path snapshotted. Cannot be updated.
+- `path` (String) The /ifs path snapshotted. Changing it takes a new snapshot (the snapshot is replaced).
 
 ### Optional
 
 - `name` (String) The user or system supplied snapshot name. This will be null for snapshots pending delete. Only alphanumeric characters, underscores ( _ ), and hyphens (-) are allowed.
-- `set_expires` (String) The amount of time from creation before the snapshot will expire and be eligible for automatic deletion. Resets each time this value is updated
+- `set_expires` (String) The amount of time before the snapshot will expire and be eligible for automatic deletion, counted from the apply that sets or changes it. Defaults to `Never` at creation. Left out of the configuration, the expiry of an existing snapshot is kept. After an import it is `Never` for a snapshot that does not expire, null otherwise; the first apply after the import then records the configured value without moving the expiry.
 
 ### Read-Only
 
