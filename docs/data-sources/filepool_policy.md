@@ -138,7 +138,7 @@ Read-Only:
 - `writeback_frequency` (Number) The minimum amount of time to wait before updating cloud data with local changes.
 
 <a id="nestedatt--file_pool_policies--actions--cloudpool_policy_action--cache"></a>
-### Nested Schema for `file_pool_policies.actions.cloudpool_policy_action.writeback_frequency`
+### Nested Schema for `file_pool_policies.actions.cloudpool_policy_action.cache`
 
 Read-Only:
 

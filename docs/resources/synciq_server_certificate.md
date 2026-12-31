@@ -99,8 +99,10 @@ resource "powerscale_synciq_global_settings" "settings" {
 
 ### Optional
 
+> **NOTE**: [Write-only arguments](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments) are supported in Terraform 1.11 and later.
+
 - `description` (String) Description of the certificate.
-- `key_password_wo` (String, Sensitive) Password of the private key, when the key file is encrypted. Write-only: only sent when the certificate is installed, never stored (requires Terraform 1.11 or later).
+- `key_password_wo` (String, Sensitive, [Write-only](https://developer.hashicorp.com/terraform/language/resources/ephemeral#write-only-arguments)) Password of the private key, when the key file is encrypted. Write-only: only sent when the certificate is installed, never stored (requires Terraform 1.11 or later).
 - `key_path` (String) Path, on the cluster file system, of the PEM private key of the certificate. Needed to create the resource, then a new path replaces it. Not read back: it is empty after an import.
 - `name` (String) Name of the certificate. Can be changed in place.
 - `path` (String) Path, on the cluster file system, of the PEM certificate file to install. Needed to create the resource, then a new path replaces it. Not read back: it is empty after an import.

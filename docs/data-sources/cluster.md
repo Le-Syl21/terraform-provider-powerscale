@@ -261,7 +261,7 @@ Read-Only:
 - `y_loc` (Number) This drive's y-axis grid location.
 
 <a id="nestedatt--nodes--nodes--drives--firmware"></a>
-### Nested Schema for `nodes.nodes.drives.y_loc`
+### Nested Schema for `nodes.nodes.drives.firmware`
 
 Read-Only:
 
@@ -386,7 +386,7 @@ Read-Only:
 - `smartfail` (Attributes) // (see [below for nested schema](#nestedatt--nodes--nodes--state--smartfail))
 
 <a id="nestedatt--nodes--nodes--state--readonly"></a>
-### Nested Schema for `nodes.nodes.state.smartfail`
+### Nested Schema for `nodes.nodes.state.readonly`
 
 Read-Only:
 
@@ -399,7 +399,7 @@ Read-Only:
 
 
 <a id="nestedatt--nodes--nodes--state--servicelight"></a>
-### Nested Schema for `nodes.nodes.state.smartfail`
+### Nested Schema for `nodes.nodes.state.servicelight`
 
 Read-Only:
 
@@ -430,7 +430,7 @@ Read-Only:
 - `version` (String) OneFS version.
 
 <a id="nestedatt--nodes--nodes--status--batterystatus"></a>
-### Nested Schema for `nodes.nodes.status.version`
+### Nested Schema for `nodes.nodes.status.batterystatus`
 
 Read-Only:
 
@@ -447,7 +447,7 @@ Read-Only:
 
 
 <a id="nestedatt--nodes--nodes--status--capacity"></a>
-### Nested Schema for `nodes.nodes.status.version`
+### Nested Schema for `nodes.nodes.status.capacity`
 
 Read-Only:
 
@@ -457,7 +457,7 @@ Read-Only:
 
 
 <a id="nestedatt--nodes--nodes--status--cpu"></a>
-### Nested Schema for `nodes.nodes.status.version`
+### Nested Schema for `nodes.nodes.status.cpu`
 
 Read-Only:
 
@@ -468,11 +468,11 @@ Read-Only:
 
 
 <a id="nestedatt--nodes--nodes--status--nvram"></a>
-### Nested Schema for `nodes.nodes.status.version`
+### Nested Schema for `nodes.nodes.status.nvram`
 
 Read-Only:
 
-- `batteries` (Attributes List) This node's NVRAM battery status information. (see [below for nested schema](#nestedatt--nodes--nodes--status--version--batteries))
+- `batteries` (Attributes List) This node's NVRAM battery status information. (see [below for nested schema](#nestedatt--nodes--nodes--status--nvram--batteries))
 - `battery_count` (Number) This node's NVRAM battery count. On failure: -1, otherwise 1 or 2.
 - `charge_status` (String) This node's NVRAM battery charge status, as a color.
 - `charge_status_number` (Number) This node's NVRAM battery charge status, as a number. Error or not supported: -1. BR_BLACK: 0. BR_GREEN: 1. BR_YELLOW: 2. BR_RED: 3.
@@ -487,8 +487,8 @@ Read-Only:
 - `supported_size` (Number) The maximum size of the NVRAM, in bytes.
 - `supported_type` (String) This node's supported NVRAM type.
 
-<a id="nestedatt--nodes--nodes--status--version--batteries"></a>
-### Nested Schema for `nodes.nodes.status.version.batteries`
+<a id="nestedatt--nodes--nodes--status--nvram--batteries"></a>
+### Nested Schema for `nodes.nodes.status.nvram.batteries`
 
 Read-Only:
 
@@ -500,7 +500,7 @@ Read-Only:
 
 
 <a id="nestedatt--nodes--nodes--status--powersupplies"></a>
-### Nested Schema for `nodes.nodes.status.version`
+### Nested Schema for `nodes.nodes.status.powersupplies`
 
 Read-Only:
 
@@ -508,11 +508,11 @@ Read-Only:
 - `failures` (Number) Count of how many power supplies have failed.
 - `has_cff` (Boolean) Does this node have a CFF power supply.
 - `status` (String) A descriptive status string for this node's power supplies.
-- `supplies` (Attributes List) List of this node's power supplies. (see [below for nested schema](#nestedatt--nodes--nodes--status--version--supplies))
+- `supplies` (Attributes List) List of this node's power supplies. (see [below for nested schema](#nestedatt--nodes--nodes--status--powersupplies--supplies))
 - `supports_cff` (Boolean) Does this node support CFF power supplies.
 
-<a id="nestedatt--nodes--nodes--status--version--supplies"></a>
-### Nested Schema for `nodes.nodes.status.version.supplies`
+<a id="nestedatt--nodes--nodes--status--powersupplies--supplies"></a>
+### Nested Schema for `nodes.nodes.status.powersupplies.supplies`
 
 Read-Only:
 
