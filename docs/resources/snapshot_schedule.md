@@ -117,6 +117,7 @@ resource "powerscale_snapshot_schedule" "snap_schedule" {
 					<day> can be a day of the week or a three-letter abbreviation, e.g., "saturday" or "sat."
 					<month> must be the name of the month or its abbreviation, e.g., "July" or "Jul."
 				Some sample values:  "Every 2 days.", "Every 3rd weekday at 11 PM.", "Every month on the 15th at 1:30 AM."
+- `zone` (String) The access zone of the snapshot, for a path inside a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone can only reach those snapshots with their zone. Not needed when the provider is connected to that zone. Changing it replaces the schedule.
 
 ### Read-Only
 

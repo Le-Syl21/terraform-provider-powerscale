@@ -47,10 +47,12 @@ See the License for the specific language governing permissions and
 limitations under the License.
 */
 
-# Available actions: Create, Update (name, expire), Delete and Import
+# Available actions: Create, Update (name, expires), Delete and Import
 # After `terraform apply` of this example file it will create a new snapshot for the path name set in `path` attribute on the PowerScale
 
-# Note: This resource can be used to create a manual snapshot at a single point in time. Howerver, if the user wants to take snapshots on a regular cadence, they should use the snapshot_schedules resource. 
+# Note: This resource takes a single snapshot at a point in time, for example a reference to keep before a change or
+# the source of a writable snapshot or of a restore. To take snapshots on a regular cadence, use the
+# powerscale_snapshot_schedule resource: the snapshots it takes are not managed by Terraform.
 
 # PowerScale Snapshots is a logical pointer to data that is stored on a cluster at a specific point in time.
 resource "powerscale_snapshot" "snap" {
@@ -62,9 +64,14 @@ resource "powerscale_snapshot" "snap" {
   # Optional name of the new snapshot. If unset uses the current date and time for the name attribute (Can be modified)
   name = "tfacc_snapshot_1"
 
-  # Optional set_expires The amount of time from creation before the snapshot will expire and be eligible for automatic deletion.  (Can be modified)
-  # Options: Never(default if unset), 1 Day, 1 Week, 1 Month.
+  # Optional set_expires: the amount of time from creation before the snapshot expires and becomes eligible for
+  # automatic deletion. Options: Never (default if unset), 1 Day, 1 Week, 1 Month.
+  # Write-only (Terraform 1.11 or later): only used at creation, never stored in the state; changing it later does nothing.
   set_expires = "1 Day"
+
+  # Optional expires: the expiry as a Unix Epoch time (0 = never expires). Set it to move the expiry of an existing
+  # snapshot; left out, the expiry the snapshot has is kept. At creation it takes precedence over set_expires.
+  # expires = 1767225600
 }
 
 # After the execution of above resource block, snapshot would have been created on the PowerScale array. For more information, Please check the terraform state file.
@@ -79,14 +86,15 @@ resource "powerscale_snapshot" "snap" {
 
 ### Optional
 
+- `expires` (Number) The Unix Epoch time the snapshot expires and becomes eligible for automatic deletion; `0` means it never expires. Set it to change the expiry; at creation it takes precedence over `set_expires`. Left out of the configuration, the expiry the snapshot has is kept.
 - `name` (String) The user or system supplied snapshot name. This will be null for snapshots pending delete. Only alphanumeric characters, underscores ( _ ), and hyphens (-) are allowed.
-- `set_expires` (String) The amount of time before the snapshot will expire and be eligible for automatic deletion, counted from the apply that sets or changes it. Defaults to `Never` at creation. Left out of the configuration, the expiry of an existing snapshot is kept. After an import it is `Never` for a snapshot that does not expire, null otherwise; the first apply after the import then records the configured value without moving the expiry.
+- `set_expires` (String) The amount of time before the snapshot expires and becomes eligible for automatic deletion, counted from its creation: `Never` (default), `1 Day`, `1 Week` or `1 Month`. Write-only (Terraform 1.11 or later): it is only used to create the snapshot and is not stored in the state, so changing it later does nothing; set `expires` to move the expiry of an existing snapshot.
+- `zone` (String) The access zone of the snapshot, for a path inside a zone made zone-aware for snapshots (`snapshot_zone_aware`, OneFS 9.16 and later): an administrator of the System zone can only reach those snapshots with their zone. Not needed when the provider is connected to that zone. Changing it replaces the snapshot.
 
 ### Read-Only
 
 - `alias` (String) The name of the alias, none for real snapshots.
 - `created` (Number) The Unix Epoch time the snapshot was created.
-- `expires` (Number) The Unix Epoch time the snapshot will expire and be eligible for automatic deletion.
 - `has_locks` (Boolean) True if the snapshot has one or more locks present see, see the locks subresource of a snapshot for a list of lock.
 - `id` (String) The system ID given to the snapshot. This is useful for tracking the status of delete pending snapshots.
 - `pct_filesystem` (Number) Percentage of /ifs used for storing this snapshot.
