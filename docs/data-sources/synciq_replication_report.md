@@ -19,12 +19,12 @@ linkTitle: "powerscale_synciq_replication_report"
 page_title: "powerscale_synciq_replication_report Data Source - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  
+  This datasource is used to query the SyncIQ Replication Reports from PowerScale array. A report describes one run of a SyncIQ policy on the source cluster. The information fetched from this datasource can be used for getting the details or for further processing in resource block.
 ---
 
 # powerscale_synciq_replication_report (Data Source)
 
-
+This datasource is used to query the SyncIQ Replication Reports from PowerScale array. A report describes one run of a SyncIQ policy on the source cluster. The information fetched from this datasource can be used for getting the details or for further processing in resource block.
 
 ## Example Usage
 
@@ -84,7 +84,7 @@ output "powerscale_replication_report_filter" {
 
 ### Read-Only
 
-- `id` (String) Unique identifier of the network pool instance.
+- `id` (String) Identifier of the data source.
 - `replication_reports` (Attributes List) (see [below for nested schema](#nestedatt--replication_reports))
 
 <a id="nestedblock--filter"></a>
