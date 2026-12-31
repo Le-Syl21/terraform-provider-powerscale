@@ -244,6 +244,8 @@ resource "powerscale_ldap_provider" "example_ldap_provider" {
 - `balance_servers` (Boolean) If true, connects the provider to a random server.
 - `bind_dn` (String) Specifies the distinguished name for binding to the LDAP server.
 - `bind_mechanism` (String) Specifies which bind mechanism to use when connecting to an LDAP server. The only supported option is the 'simple' value.
+- `bind_password_wo` (String, Sensitive) Password of `bind_dn`. Write-only: never stored in the plan or the state; sent on create, and on update when `bind_password_wo_version` changes. OneFS never returns it, so drift is not detected.
+- `bind_password_wo_version` (Number) Change this number to send `bind_password_wo` again (for example after rotating the password).
 - `bind_timeout` (Number) Specifies the timeout in seconds when binding to an LDAP server.
 - `certificate_authority_file` (String) Specifies the path to the root certificates file.
 - `check_online_interval` (Number) Specifies the time in seconds between provider online checks.

@@ -163,7 +163,8 @@ resource "powerscale_adsprovider" "ads_test" {
 - `node_dc_affinity_timeout` (Number) Specifies the timeout for the domain controller for which the local node has affinity.
 - `nss_enumeration` (Boolean) Enables the Active Directory provider to respond to 'getpwent' and 'getgrent' requests.
 - `organizational_unit` (String) Specifies the organizational unit.
-- `password` (String, Sensitive) Specifies the password used during domain join. Required, with `user`, only to join: OneFS never returns them, so an imported provider needs neither.
+- `password` (String, Sensitive, Deprecated) Specifies the password used during domain join. Stored in clear in the state: use `password_wo` instead.
+- `password_wo` (String, Sensitive) Password of `user`, used to join the domain (create) and sent with updates. Write-only: never stored in the plan or the state. Required, with `user`, only to join: OneFS never returns them, so an imported provider needs neither.
 - `reset_schannel` (Boolean) Resets the secure channel to the primary domain.
 - `restrict_findable` (Boolean) Check the provider for filtered lists of findable and unfindable users and groups.
 - `rpc_call_timeout` (Number) The maximum amount of time (in seconds) an RPC call to Active Directory is allowed to take.
