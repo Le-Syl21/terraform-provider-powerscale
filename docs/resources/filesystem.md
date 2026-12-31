@@ -19,12 +19,12 @@ linkTitle: "powerscale_filesystem"
 page_title: "powerscale_filesystem Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
+  This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Changing name or directory_path moves the directory in place, with its contents. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
 ---
 
 # powerscale_filesystem (Resource)
 
-This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
+This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Changing name or directory_path moves the directory in place, with its contents. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
 
 
 ## Example Usage
