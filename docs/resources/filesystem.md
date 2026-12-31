@@ -19,12 +19,12 @@ linkTitle: "powerscale_filesystem"
 page_title: "powerscale_filesystem Resource - terraform-provider-powerscale"
 subcategory: ""
 description: |-
-  This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array.
+  This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
 ---
 
 # powerscale_filesystem (Resource)
 
-This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array.
+This resource is used to manage the FileSystem (Namespace directory) entity of PowerScale Array. We can Create, Update and Delete the FileSystem using this resource. We can also import an existing FileSystem from PowerScale array. Destroy removes the directory only when it is empty: OneFS refuses to delete a directory that holds data, and the error is reported. OneFS only lets root give a directory to another owner: connected as another user (admin for example), set owner and group to that user, or connect the provider as root to manage them.
 
 
 ## Example Usage
@@ -129,9 +129,9 @@ resource "powerscale_filesystem" "ifs_testdir" {
 
 ### Required
 
-- `group` (Attributes) The group of the Filesystem.(Update Supported) (see [below for nested schema](#nestedatt--group))
+- `group` (Attributes) The group of the Filesystem.(Update Supported) Only root can give a directory to another group the connected user is not a member of. (see [below for nested schema](#nestedatt--group))
 - `name` (String) FileSystem directory name
-- `owner` (Attributes) The owner of the Filesystem.(Update Supported) (see [below for nested schema](#nestedatt--owner))
+- `owner` (Attributes) The owner of the Filesystem.(Update Supported) Only root can give a directory to another owner. (see [below for nested schema](#nestedatt--owner))
 
 ### Optional
 
