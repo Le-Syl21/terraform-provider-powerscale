@@ -67,11 +67,11 @@ resource "powerscale_nfs_alias" "example" {
 ### Required
 
 - `name` (String) Specifies the name by which the alias can be referenced.
-- `path` (String) Specifies the path to which the alias points.
+- `path` (String) Specifies the path to which the alias points. Changing it replaces the alias.
 
 ### Optional
 
-- `zone` (String) Specifies the zone in which the alias is valid.
+- `zone` (String) Specifies the zone in which the alias is valid. Changing it replaces the alias.
 
 ### Read-Only
 
