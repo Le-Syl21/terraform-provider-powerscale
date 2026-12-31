@@ -85,14 +85,14 @@ resource "powerscale_synciq_global_settings" "example" {
 - `preferred_rpo_alert` (Number) If specified, display as default RPO Alert value for new policy creation via WebUI.
 - `renegotiation_period` (Number) If specified, the duration to persist encrypted connection before forcing a renegotiation.
 - `report_email` (Set of String) Email sync reports to these addresses.
-- `report_max_age` (Number) ID of the Cluster Email Settings.
-- `report_max_count` (Number) The default length of time (in seconds) a policy report will be stored.
+- `report_max_age` (Number) The default length of time (in seconds) a policy report will be stored.
+- `report_max_count` (Number) The default maximum number of reports to retain for a policy.
 - `restrict_target_network` (Boolean) Default for the "restrict_target_network" property that will be applied to each new sync policy unless otherwise specified at the time of policy creation.  If you specify true, and you specify a SmartConnect zone in the "target_host" field, replication policies will connect only to nodes in the specified SmartConnect zone.  If you specify false, replication policies are not restricted to specific nodes on the target cluster.
 - `rpo_alerts` (Boolean) If disabled, no RPO alerts will be generated.
 - `service` (String) Specifies if the SyncIQ service currently on, paused, or off.  If paused, all sync jobs will be paused.  If turned off, all jobs will be canceled.
 - `service_history_max_age` (Number) Maximum age of service information to maintain, in seconds.
 - `service_history_max_count` (Number) Maximum number of historical service information records to maintain.
-- `source_network` (Attributes) Restricts replication policies on the local cluster to running on the specified subnet and pool. (see [below for nested schema](#nestedatt--source_network))
+- `source_network` (Attributes) Restricts replication policies on the local cluster to running on the specified subnet and pool. Give both, or neither to remove the restriction. (see [below for nested schema](#nestedatt--source_network))
 - `use_workers_per_node` (Boolean) If enabled, SyncIQ will use the deprecated workers_per_node field with worker pools functionality and limit workers accordingly.
 
 <a id="nestedatt--source_network"></a>
